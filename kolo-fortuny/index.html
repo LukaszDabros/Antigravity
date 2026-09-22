@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Koło Fortuny – Polskie Zwyczaje Świąteczne i Kolędy</title>
+  <meta name="description" content="Interaktywna gra towarzyska Koło Fortuny z hasłami o polskich zwyczajach świątecznych i kolędach dla 3 drużyn. 5 rund ze stopniowaną punktacją.">
+  
+  <!-- Czcionki Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800;900&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Górny pasek studia TV -->
+  <header class="top-header">
+    <div class="logo-container">
+      <div class="logo-wheel-icon">🎡</div>
+      <div>
+        <h1 class="logo-title">Koło Fortuny</h1>
+      </div>
+      <span id="currentThemeBadge" class="logo-badge">🎄 Boże Narodzenie</span>
+    </div>
+
+    <div class="header-controls">
+      <button id="btnToggleTimerQuick" class="btn-header" title="Włącz lub wyłącz odliczanie czasu po odsłonięciu ostatniej litery">
+        ⏱️ Timer: 15s (Wł.)
+      </button>
+      <button id="btnTopResetGame" class="btn-header" title="Zresetuj całą grę od nowa">
+        🔄 Reset
+      </button>
+      <button id="btnToggleMute" class="btn-header" title="Wycisz lub włącz dźwięki">
+        🔊 Dźwięk
+      </button>
+      <button id="btnToggleHost" class="btn-header btn-host-toggle" title="Panel Prowadzącego / Administratora">
+        👑 Panel Administratora
+      </button>
+    </div>
+  </header>
+
+  <!-- Główna scena studia TV -->
+  <main class="main-stage">
+    
+    <!-- Pasek statusu gry: Numer rundy i skalowana premia punktowa -->
+    <div class="game-status-bar">
+      <div class="status-pill round-pill">
+        <span class="pill-label">RUNDA:</span>
+        <strong id="currentRoundDisplay" class="pill-val">1 / 5</strong>
+      </div>
+      <div class="status-pill bonus-pill">
+        <span class="pill-label">🏆 PREMIA ZA HASŁO:</span>
+        <strong id="currentBonusDisplay" class="pill-val">+1 000 pkt</strong>
+      </div>
+    </div>
+
+    <!-- Kategoria hasła -->
+    <div class="category-ribbon">
+      <span class="category-label">KATEGORIA:</span>
+      <span id="categoryName" class="category-name">ŁADOWANIE HASŁA...</span>
+    </div>
+
+    <!-- Teleturniejowa tablica z kafelkami -->
+    <div class="board-outer-frame">
+      <div id="letterBoardGrid" class="letter-board-grid">
+        <!-- Wiersze i kafelki generowane dynamicznie przez game.js -->
+      </div>
+    </div>
+
+    <!-- Podium z wynikami dla 3 drużyn -->
+    <section class="teams-podium" aria-label="Tablica wyników drużyn">
+      <!-- Drużyna 1 (Niebieska) -->
+      <div id="teamCard1" class="team-card team-1 active-turn">
+        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
+        <input type="text" id="teamNameInput1" class="team-name-input" value="Drużyna 1 (Niebieska)" title="Kliknij, aby zmienić nazwę drużyny">
+        <div class="team-score-display">
+          <span id="teamScore1" class="team-score-num">0</span>
+          <span class="team-score-unit">pkt</span>
+        </div>
+      </div>
+
+      <!-- Drużyna 2 (Złota) -->
+      <div id="teamCard2" class="team-card team-2">
+        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
+        <input type="text" id="teamNameInput2" class="team-name-input" value="Drużyna 2 (Złota)" title="Kliknij, aby zmienić nazwę drużyny">
+        <div class="team-score-display">
+          <span id="teamScore2" class="team-score-num">0</span>
+          <span class="team-score-unit">pkt</span>
+        </div>
+      </div>
+
+      <!-- Drużyna 3 (Czerwona) -->
+      <div id="teamCard3" class="team-card team-3">
+        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
+        <input type="text" id="teamNameInput3" class="team-name-input" value="Drużyna 3 (Czerwona)" title="Kliknij, aby zmienić nazwę drużyny">
+        <div class="team-score-display">
+          <span id="teamScore3" class="team-score-num">0</span>
+          <span class="team-score-unit">pkt</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sekcja interaktywna: Przyciski akcji oraz tablice liter -->
+    <section class="interactive-section">
+      <div class="action-bar-top">
+        <button id="btnSolveModalOpen" class="btn-action-main">
+          💡 Zgaduję Hasło!
+        </button>
+        <button id="btnPassTurn" class="btn-action-secondary">
+          ⏭️ Oddaj kolejkę (Pas)
+        </button>
+      </div>
+
+      <!-- Klawiatura liter z rozróżnieniem na spółgłoski i samogłoski -->
+      <div class="keyboard-container">
+        <!-- Spółgłoski -->
+        <div class="keyboard-group">
+          <div class="keyboard-label">
+            <span>🟦 Spółgłoski:</span>
+          </div>
+          <div id="consonantsRow" class="keyboard-letters-row">
+            <!-- Przyciski spółgłosek generowane przez game.js -->
+          </div>
+        </div>
+
+        <!-- Samogłoski -->
+        <div class="keyboard-group">
+          <div class="keyboard-label vowels-label">
+            <span>🟪 Samogłoski:</span>
+          </div>
+          <div id="vowelsRow" class="keyboard-letters-row">
+            <!-- Przyciski samogłosek generowane przez game.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pływający widget timera po lewej stronie ekranu -->
+  <aside id="gameTimerWidget" class="game-timer-widget" aria-label="Odliczanie czasu na hasło">
+    <div class="timer-box">
+      <div class="timer-header-row">
+        <span class="timer-icon">⏱️</span>
+        <span class="timer-title">CZAS NA ODGADNIĘCIE HASŁA</span>
+      </div>
+      <div class="timer-digit-wrapper">
+        <span id="timerSecondsDisplay" class="timer-seconds-big">15</span>
+        <span class="timer-seconds-unit">s</span>
+      </div>
+      <div class="timer-progress-track">
+        <div id="timerProgressBar" class="timer-progress-bar"></div>
+      </div>
+      <span id="timerStatusLabel" class="timer-status-badge">⏱️ Po odsłonięciu liter</span>
+    </div>
+  </aside>
+
+  <!-- Pływające powiadomienie (Toast) -->
+  <div id="toastBanner" class="toast-banner" role="status"></div>
+
+  <!-- Modal odgadywania hasła -->
+  <div id="solveModal" class="modal-backdrop">
+    <div class="modal-window">
+      <h3 class="modal-title">Odgadnij Pełne Hasło</h3>
+      <p class="modal-subtitle">Wpisz całe hasło bez błędów ortograficznych:</p>
+      <input type="text" id="solveInput" class="solve-input" placeholder="Wpisz hasło..." autocomplete="off">
+      <div class="modal-btn-row">
+        <button id="btnConfirmSolve" class="btn-action-main">Sprawdź Hasło</button>
+        <button id="btnCancelSolve" class="btn-action-secondary">Anuluj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal potwierdzenia resetu gry -->
+  <div id="resetConfirmModal" class="modal-backdrop">
+    <div class="modal-window">
+      <h3 class="modal-title" style="color: #ff4757;">⚠️ Reset Gry</h3>
+      <p class="modal-subtitle">
+        Czy na pewno chcesz zresetować całą grę?<br>
+        Wszystkie punkty drużyn oraz postęp rund zostaną wyzerowane, a gra rozpocznie się od Rundy 1.
+      </p>
+      <div class="modal-btn-row">
+        <button id="btnConfirmReset" class="btn-action-main" style="background: linear-gradient(135deg, #ff4757, #c0392b); color: #fff;">
+          Tak, Zresetuj Grę
+        </button>
+        <button id="btnCancelReset" class="btn-action-secondary">
+          Anuluj
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Finałowy / Podsumowanie 5 rund -->
+  <div id="gameOverModal" class="modal-backdrop">
+    <div class="modal-window final-results-window">
+      <div style="font-size: 3.5rem; margin-bottom: 8px;">🏆</div>
+      <h3 class="modal-title" style="font-size: 1.8rem;">Wielki Finał – Wyniki Turnieju!</h3>
+      <p class="modal-subtitle">Po rozegraniu 5 rund świątecznych zmagań oto klasyfikacja końcowa:</p>
+      
+      <div id="finalPodiumContainer" class="final-podium-list">
+        <!-- Generowane dynamicznie: 1, 2 i 3 miejsce z punktacją -->
+      </div>
+
+      <div class="modal-btn-row" style="margin-top: 24px;">
+        <button id="btnPlayAgain" class="btn-action-main">
+          🎉 Zagraj Ponownie (Nowy Turniej)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boczny panel prowadzącego / administratora (Mistrza Gry) -->
+  <aside id="hostDrawer" class="host-drawer" aria-label="Panel Prowadzącego">
+    <div class="host-drawer-header">
+      <div class="host-drawer-title">
+        <span>👑 Panel Administratora</span>
+      </div>
+      <button id="btnCloseHost" class="btn-close-host" title="Zamknij panel">&times;</button>
+    </div>
+
+    <div class="host-drawer-body">
+      <!-- Karta tajnego hasła widocznego TYLKO dla prowadzącego -->
+      <div class="host-card">
+        <span class="host-card-title">🔐 Tajne hasło bieżącej rundy:</span>
+        <div id="hostSecretPhrase" class="host-secret-phrase">---</div>
+        <span class="host-card-title" style="margin-top: 6px;">💡 Podpowiedź / kontekst:</span>
+        <div id="hostHint" class="host-hint">---</div>
+      </div>
+
+      <!-- Szybkie akcje prowadzącego -->
+      <div class="host-card">
+        <span class="host-card-title">⚡ Narzędzia Mistrza Gry:</span>
+        <div class="host-btn-grid">
+          <button id="btnHostAcceptSolve" class="btn-host-action btn-host-primary">
+            ✅ Uznaj ustne odgadnięcie hasła (<span id="hostBonusPreview">+1 000 pkt</span>)
+          </button>
+          <button id="btnHostNextRound" class="btn-host-action btn-host-warn">
+            ⏭️ Następna runda / Nowe hasło
+          </button>
+          <button id="btnHostOpenProjector" class="btn-host-action" title="Otwiera ekran gry w drugim oknie">
+            📺 Ekran na TV / Rzutnik
+          </button>
+          <button id="btnHostResetGame" class="btn-host-action" style="background: rgba(235, 77, 75, 0.2); border-color: rgba(235, 77, 75, 0.5); color: #ff7675;">
+            🔄 Resetuj grę
+          </button>
+        </div>
+      </div>
+
+      <!-- Wybór kategorii haseł (Administrator) -->
+      <div class="host-card">
+        <span class="host-card-title">🎯 Kategoria tematyczna rund:</span>
+        <select id="hostCategorySelect" class="custom-phrase-input" style="cursor: pointer; font-weight: 700; font-size: 0.95rem; padding: 10px;">
+          <option value="BOZE_NARODZENIE">🎄 Boże Narodzenie</option>
+          <option value="SPORT">⚽ Sport</option>
+          <option value="HISTORIA">🏛️ Historia</option>
+          <option value="GEOGRAFIA">🌍 Geografia</option>
+          <option value="JEZYK_POLSKI">📖 Język polski (przysłowia)</option>
+          <option value="POLIGLOTA">🗣️ Poliglota (języki obce)</option>
+          <option value="ALL">🎲 Wszystkie kategorie (losowo)</option>
+        </select>
+        <button id="btnHostApplyCategory" class="btn-host-action" style="margin-top: 6px; width: 100%;">
+          Wylosuj nowe hasło z tej kategorii
+        </button>
+      </div>
+
+      <!-- Ustawienia Timera (Administrator) -->
+      <div class="host-card">
+        <span class="host-card-title">⏱️ Timer na ruch po odsłonięciu litery:</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <label for="timerEnabledCheckbox" style="font-size: 0.85rem; font-weight: 700; color: #fff; cursor: pointer;">
+            Włącz odliczanie na ruch:
+          </label>
+          <input type="checkbox" id="timerEnabledCheckbox" style="transform: scale(1.3); cursor: pointer;" checked>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label style="font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">Czas (sekundy):</label>
+          <input type="number" id="timerDurationInput" class="custom-phrase-input" value="15" min="3" max="120" style="width: 70px; text-align: center; font-weight: 800;">
+          <button id="btnHostStartTimer" class="btn-host-action" style="flex: 1;">
+            ▶️ Start
+          </button>
+          <button id="btnHostStopTimer" class="btn-host-action" style="background: rgba(235, 77, 75, 0.2); border-color: rgba(235, 77, 75, 0.4); color: #ff7675;">
+            ⏹️ Stop
+          </button>
+        </div>
+      </div>
+
+      <!-- Zarządzanie drużynami (Administrator) -->
+      <div class="host-card">
+        <span class="host-card-title">👥 Edycja nazw drużyn:</span>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div>
+            <label style="font-size: 0.75rem; color: #6bb0ff; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 1 (Niebieska):</label>
+            <input type="text" id="hostTeamNameInput1" class="custom-phrase-input" placeholder="Nazwa drużyny 1...">
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; color: #ffd700; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 2 (Złota):</label>
+            <input type="text" id="hostTeamNameInput2" class="custom-phrase-input" placeholder="Nazwa drużyny 2...">
+          </div>
+          <div>
+            <label style="font-size: 0.75rem; color: #ff7675; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 3 (Czerwona):</label>
+            <input type="text" id="hostTeamNameInput3" class="custom-phrase-input" placeholder="Nazwa drużyny 3...">
+          </div>
+        </div>
+      </div>
+
+      <!-- Dodawanie własnego hasła -->
+      <div class="host-card">
+        <span class="host-card-title">➕ Dodaj własne hasło świąteczne:</span>
+        <input type="text" id="customPhraseInput" class="custom-phrase-input" placeholder="Treść hasła (do 5 słów)...">
+        <input type="text" id="customCategoryInput" class="custom-phrase-input" placeholder="Kategoria (np. KOLĘDA, ZWYCZAJ)...">
+        <input type="text" id="customHintInput" class="custom-phrase-input" placeholder="Podpowiedź dla prowadzącego...">
+        <button id="btnApplyCustomPhrase" class="btn-host-action" style="margin-top: 4px; width: 100%;">
+          Wczytaj to hasło do gry
+        </button>
+      </div>
+
+      <!-- Instrukcja dla prowadzącego -->
+      <div class="host-card">
+        <span class="host-card-title">ℹ️ Porada organizacyjna:</span>
+        <p style="font-size: 0.85rem; color: #94a3b8; line-height: 1.4;">
+          Możesz podłączyć laptopa do telewizora lub rzutnika, a następnie kliknąć <strong>"Ekran na TV / Rzutnik"</strong>. Przeciągnij nowe okno na TV – gracze będą widzieć tylko tablicę i literki, a Ty na laptopie masz pełny podgląd hasła i kontrolę nad teleturniejem!
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Skrypty -->
+  <script src="phrases.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
