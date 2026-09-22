@@ -183,6 +183,10 @@ class WheelGame {
     document.getElementById('btnCloseHost').addEventListener('click', () => this.toggleHostDrawer(false));
     document.getElementById('btnHostNextRound').addEventListener('click', () => this.nextRound());
     document.getElementById('btnHostAcceptSolve').addEventListener('click', () => this.hostAcceptSolve());
+    const btnHostReject = document.getElementById('btnHostRejectSolve');
+    if (btnHostReject) {
+      btnHostReject.addEventListener('click', () => this.hostRejectSolve());
+    }
     document.getElementById('btnHostOpenProjector').addEventListener('click', () => this.openProjectorWindow());
     document.getElementById('btnApplyCustomPhrase').addEventListener('click', () => this.applyCustomPhrase());
 
@@ -912,9 +916,14 @@ class WheelGame {
     } else {
       // Błędna próba
       this.stopCountdownTimer(false);
-      audioFX.playWrong();
-      this.showToast(`Niestety, to nie jest poprawne hasło! Następna drużyna.`, 'error');
+      audioFX.playWrongPhrase();
+      this.triggerBoardShakeError();
+      const activeTeam = this.teams[this.activeTeamIndex];
+      this.showToast(`Niestety, to nie jest poprawne hasło! Drużyna ${activeTeam.name} traci ruch.`, 'error', 4500);
       this.passTurn(false);
+      if (this.channel) {
+        this.channel.postMessage({ type: 'WRONG_PHRASE', teamName: activeTeam.name });
+      }
       this.broadcastState();
     }
   }
@@ -928,6 +937,32 @@ class WheelGame {
     this.updateTeamsUI();
     this.revealAllTilesOnWin();
     this.finishRoundWithVictory(`Prowadzący uznaje odgadnięcie hasła dla: ${this.teams[this.activeTeamIndex].name}! (+${bonus.toLocaleString('pl-PL')} pkt)`);
+  }
+
+  // Odrzucenie próby hasła bezpośrednio przez prowadzącego (błędnie podane hasło)
+  hostRejectSolve() {
+    if (this.isRoundOver) return;
+    this.stopCountdownTimer(false);
+    audioFX.playWrongPhrase();
+    this.triggerBoardShakeError();
+    const activeTeam = this.teams[this.activeTeamIndex];
+    this.showToast(`❌ Błędnie podane hasło przez: ${activeTeam.name}! Następna drużyna.`, 'error', 4500);
+    this.passTurn(false);
+    if (this.channel) {
+      this.channel.postMessage({ type: 'WRONG_PHRASE', teamName: activeTeam.name });
+    }
+    this.broadcastState();
+  }
+
+  // Efekt wstrząsu tablicy i czerwonego rozbłysku przy błędzie
+  triggerBoardShakeError() {
+    const boardFrame = document.querySelector('.board-outer-frame');
+    if (boardFrame) {
+      boardFrame.classList.remove('error-shake');
+      void boardFrame.offsetWidth; // wymuszenie reflow dla powtórzenia animacji
+      boardFrame.classList.add('error-shake');
+      setTimeout(() => boardFrame.classList.remove('error-shake'), 500);
+    }
   }
 
   // Odsłonięcie wszystkich pozostałych kafelków w animacji zwycięstwa
@@ -1135,6 +1170,14 @@ class WheelGame {
         if (this.timerStatusLabel) this.timerStatusLabel.textContent = '❌ Czas minął';
       }
       audioFX.playWrong();
+      return;
+    }
+
+    if (data.type === 'WRONG_PHRASE') {
+      audioFX.playWrongPhrase();
+      this.triggerBoardShakeError();
+      const teamLabel = data.teamName ? ` (${data.teamName})` : '';
+      this.showToast(`❌ Błędnie podane hasło${teamLabel}!`, 'error', 4500);
       return;
     }
 

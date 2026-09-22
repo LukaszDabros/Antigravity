@@ -339,6 +339,18 @@ body.theme-ALL::before {
   pointer-events: none;
 }
 
+@keyframes boardErrorShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-10px); }
+  40%, 80% { transform: translateX(10px); }
+}
+
+.board-outer-frame.error-shake {
+  animation: boardErrorShake 0.45s ease-in-out;
+  border-color: #ef4444 !important;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8), 0 0 35px rgba(239, 68, 68, 0.8), inset 0 0 25px rgba(239, 68, 68, 0.5) !important;
+}
+
 .letter-board-grid {
   display: flex;
   flex-direction: column;
@@ -1083,6 +1095,21 @@ body.theme-ALL::before {
 
 .btn-host-action.btn-host-primary:hover {
   filter: brightness(1.15);
+}
+
+.btn-host-action.btn-host-danger {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border: none;
+  grid-column: span 2;
+  padding: 11px;
+  font-size: 0.95rem;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+}
+
+.btn-host-action.btn-host-danger:hover {
+  filter: brightness(1.15);
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.55);
 }
 
 .btn-host-action.btn-host-warn {

@@ -40,7 +40,8 @@ Nowoczesna, interaktywna aplikacja webowa teleturnieju **Koło Fortuny** stworzo
 
 - **🔊 Syntetyzator Audio (Web Audio API):**
   - Zero zewnętrznych plików MP3 – pełna niezależność i zerowe opóźnienia.
-  - Efekty: obrót koła, dźwięk trafionej litery, pudło, gong rozwiązania, brawa publiczności, cykanie timera.
+  - Efekty: obrót koła, dźwięk trafionej litery, pudło pojedynczej litery, **telewizyjny podwójny buzzer błędnie podanego hasła (`BZZT... BZZZT!`)**, gong rozwiązania, brawa publiczności, przyciszone cykanie timera.
+  - W panelu mistrza gry dedykowany przycisk **`❌ Błędnie podane hasło`** zatrzymujący odliczanie, odtwarzający dźwięk błędu i przekazujący ruch kolejnej drużynie.
 
 ---
 

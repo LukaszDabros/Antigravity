@@ -229,6 +229,50 @@ class SoundFX {
     osc.start(now);
     osc.stop(now + 0.08);
   }
+
+  // 8. Dźwięk błędnie podanego hasła (ciężki, podwójny buzzer teleturniejowy: BZZT... BZZZT!)
+  playWrongPhrase() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+
+    const playBuzzerPulse = (startTime, duration, freq1, freq2) => {
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'sawtooth';
+
+      osc1.frequency.setValueAtTime(freq1, startTime);
+      osc2.frequency.setValueAtTime(freq2, startTime);
+      // Delikatny zjazd w dół
+      osc1.frequency.exponentialRampToValueAtTime(freq1 * 0.88, startTime + duration);
+      osc2.frequency.exponentialRampToValueAtTime(freq2 * 0.88, startTime + duration);
+
+      gain.gain.setValueAtTime(0.01, startTime);
+      gain.gain.linearRampToValueAtTime(0.35, startTime + 0.03);
+      gain.gain.setValueAtTime(0.35, startTime + duration - 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc1.start(startTime);
+      osc2.start(startTime);
+      osc1.stop(startTime + duration);
+      osc2.stop(startTime + duration);
+    };
+
+    // Podwójne uderzenie buzzera teleturniejowego:
+    // 1. Krótsze uderzenie: 130 Hz + 138 Hz (dysonans)
+    playBuzzerPulse(now, 0.22, 130.81, 138.59);
+    // 2. Cięższe, dłuższe uderzenie: 110 Hz + 116.54 Hz (A2 + A#2)
+    playBuzzerPulse(now + 0.28, 0.55, 110.0, 116.54);
+  }
 }
 
 const audioFX = new SoundFX();
