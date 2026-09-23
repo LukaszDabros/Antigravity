@@ -304,15 +304,15 @@ const scheduleData = {
         {
           "teacher": "M. Księżna - Michalska",
           "groups": [
-            "7a/8a dz. basen",
-            "7a/8a dz. siłownia"
+            "7a/8a ch. basen",
+            "7a/8a ch. siłownia"
           ]
         },
         {
           "teacher": "A.Krynicka-Ślusarek",
           "groups": [
-            "7a/8a ch. siłownia",
-            "7a/8a ch. basen"
+            "7a/8a dz. siłownia",
+            "7a/8a dz. basen"
           ]
         }
       ]
