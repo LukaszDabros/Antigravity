@@ -149,6 +149,12 @@ def run_bot(config):
                     explorer_files.append(f)
                     explorer_tasks[f] = steps
             
+            # Sync live UI settings immediately before starting the bot
+            if "lagBuffer" in config and config["lagBuffer"] is not None:
+                bot.set_lag_buffer(float(config["lagBuffer"]))
+            if "turboMode" in config and config["turboMode"] is not None:
+                bot.set_turbo_mode(bool(config["turboMode"]))
+
             final_msg = bot.run_bot({
                 "type": bot_type,
                 "explorers": explorer_files,
@@ -161,6 +167,8 @@ def run_bot(config):
         except pyautogui.FailSafeException:
             final_msg = "Błąd: Myszka w rogu (FailSafe)!"
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             final_msg = f"Błąd krytyczny: {str(e)}"
             
         eel.on_bot_finished(final_msg)
@@ -174,6 +182,6 @@ def stop_bot():
 if __name__ == "__main__":
     print("Royal Dispatcher Unified is ready.")
     try:
-        eel.start('index.html', size=(750, 850))
+        eel.start('index.html', size=(780, 760))
     except (SystemExit, KeyboardInterrupt):
         print("Closing...")

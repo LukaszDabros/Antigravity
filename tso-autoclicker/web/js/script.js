@@ -16,6 +16,9 @@ const btnStop = document.getElementById('btnStop');
 const chkTurbo = document.getElementById('chkTurbo');
 const lagBuffer = document.getElementById('lagBuffer');
 const valLag = document.getElementById('valLag');
+const valLagBadge = document.getElementById('valLagBadge');
+const lagHint = document.getElementById('lagHint');
+const calibContent = document.getElementById('calibContent');
 
 // Task Definitions
 const EXPLORER_TASKS = [
@@ -40,21 +43,34 @@ const GEOLOGIST_TASKS = [
     {id: "granite", name: "Granit"}
 ];
 
+function syncLagDisplay() {
+    const val = parseFloat(lagBuffer.value).toFixed(1);
+    valLag.innerText = val;
+    if (valLagBadge) valLagBadge.innerText = val;
+    if (chkTurbo.checked) {
+        calibContent.classList.add('turbo-override');
+        lagHint.innerText = "Tryb TURBO jest włączony — bot używa minimalnej przerwy 0.05s (odznacz TURBO, aby użyć suwaka).";
+    } else {
+        calibContent.classList.remove('turbo-override');
+        lagHint.innerText = `Przerwa po wysłaniu specjalisty: ${val}s (bufor na lag serwera).`;
+    }
+}
+
 // INIT
 async function init() {
     const data = await eel.get_initial_data()();
     allExplorers = data.explorers;
     allGeologists = data.geologists;
     
-    // Load stored settings
+    // Load stored settings and invoke Python callbacks properly with ()()
     const storedTurbo = localStorage.getItem('turbo_mode') === 'true';
     chkTurbo.checked = storedTurbo;
-    eel.set_turbo_mode(storedTurbo);
+    await eel.set_turbo_mode(storedTurbo)();
     
-    const storedLag = localStorage.getItem('lag_buffer') || '0.5';
+    const storedLag = localStorage.getItem('lag_buffer_v2') || '0.2';
     lagBuffer.value = storedLag;
-    valLag.innerText = storedLag;
-    eel.update_lag_buffer(parseFloat(storedLag));
+    syncLagDisplay();
+    await eel.update_lag_buffer(parseFloat(storedLag))();
 
     switchTab('explorer');
 }
@@ -129,6 +145,10 @@ document.getElementById('btnSetAllTasks').onclick = () => {
     renderGrid();
 };
 
+bulkTaskSelect.onchange = () => {
+    renderGrid();
+};
+
 // TAB SWITCHING
 document.getElementById('tabExplorer').onclick = () => switchTab('explorer');
 document.getElementById('tabGeologist').onclick = () => switchTab('geologist');
@@ -150,12 +170,15 @@ function openSettings(name) {
 document.getElementById('saveTask').onclick = () => {
     if (currentSettingsUnit) {
         individualTasks[currentSettingsUnit] = document.getElementById('taskSelect').value;
-        // Auto-select when individual task is set
         const set = activeTab === 'explorer' ? selectedExplorers : selectedGeologists;
         set.add(currentSettingsUnit);
     }
     document.getElementById('settingsModal').style.display = 'none';
     renderGrid();
+};
+
+document.getElementById('cancelTask').onclick = () => {
+    document.getElementById('settingsModal').style.display = 'none';
 };
 
 // BOT CONTROL
@@ -170,11 +193,16 @@ btnStart.onclick = async () => {
         return;
     }
 
+    const lagVal = parseFloat(lagBuffer.value);
+    const turboVal = chkTurbo.checked;
+
     const config = {
         type: activeTab,
         selectedUnits: activeUnits.map(u => u.name),
         globalTask: bulkTaskSelect.value,
-        individualTasks: activeUnits.map(u => ({name: u.name, task: individualTasks[u.name] || bulkTaskSelect.value}))
+        individualTasks: activeUnits.map(u => ({name: u.name, task: individualTasks[u.name] || bulkTaskSelect.value})),
+        lagBuffer: lagVal,
+        turboMode: turboVal
     };
 
     btnStart.disabled = true;
@@ -189,19 +217,18 @@ btnStop.onclick = () => {
     statusLine.innerText = "Zatrzymywanie...";
 };
 
-// SETTINGS SYNC
-chkTurbo.onchange = () => {
+// SETTINGS SYNC (properly invoked with ()() so Python receives live updates!)
+chkTurbo.onchange = async () => {
     localStorage.setItem('turbo_mode', chkTurbo.checked);
-    eel.set_turbo_mode(chkTurbo.checked);
+    syncLagDisplay();
+    await eel.set_turbo_mode(chkTurbo.checked)();
 };
 
-lagBuffer.oninput = () => {
-    valLag.innerText = lagBuffer.value;
-};
-
-lagBuffer.onchange = () => {
-    localStorage.setItem('lag_buffer', lagBuffer.value);
-    eel.update_lag_buffer(parseFloat(lagBuffer.value));
+lagBuffer.oninput = async () => {
+    syncLagDisplay();
+    const val = parseFloat(lagBuffer.value);
+    localStorage.setItem('lag_buffer_v2', val);
+    await eel.update_lag_buffer(val)();
 };
 
 // EEL CALLBACKS
@@ -224,8 +251,7 @@ function on_status_update(msg) {
 
 // TOGGLE CALIBRATION PANEL
 document.getElementById('toggleCalib').onclick = () => {
-    const panel = document.getElementById('calibContent');
-    panel.classList.toggle('collapsed');
+    calibContent.classList.toggle('collapsed');
 };
 
 // Start
