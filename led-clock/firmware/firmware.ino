@@ -30,10 +30,10 @@ DallasTemperature sensors(&oneWire);
 #define UPPER_COLON_LEDS   2  // 2 diody dla dwukropka
 #define UPPER_LEDS_COUNT   (UPPER_NUM_DIGITS * 7 * UPPER_LEDS_PER_SEG + UPPER_COLON_LEDS) // 58 LED
 
-// Rząd Dolny (Duże cyfry wyników)
+// Rząd Dolny (Duże cyfry wyników 150x270 mm)
 #define LOWER_NUM_DIGITS   4
-#define LOWER_LEDS_PER_SEG 3  // 3 LEDy na segment (duże cyfry)
-#define LOWER_LEDS_COUNT   (LOWER_NUM_DIGITS * 7 * LOWER_LEDS_PER_SEG) // 84 LED
+#define LOWER_LEDS_PER_SEG 4  // 4 LEDy na segment (duże cyfry 150x270 mm) - taśma 60 LED/m (ok. 6.67 cm długości)
+#define LOWER_LEDS_COUNT   (LOWER_NUM_DIGITS * 7 * LOWER_LEDS_PER_SEG) // 4x7x4 = 112 LED
 
 CRGB upperLeds[UPPER_LEDS_COUNT];
 CRGB lowerLeds[LOWER_LEDS_COUNT];
@@ -206,7 +206,7 @@ void drawLowerDigit(int digitIndex, char value, CRGB color) {
 }
 
 // Specjalna wersja dla litery G - srodkowy segment (A) swieci tylko
-// JEDNA DIODA PO PRAWEJ STRONIE (l=2), co upodabnia do prawdziwego G.
+// JEDNA DIODA PO PRAWEJ STRONIE (ostatnia w segmencie: l = LOWER_LEDS_PER_SEG - 1), co upodabnia do prawdziwego G.
 void drawLowerDigitG(int digitIndex, CRGB color) {
   int digitOffset = digitIndex * 7 * LOWER_LEDS_PER_SEG;
   byte charIndex = 16; // G

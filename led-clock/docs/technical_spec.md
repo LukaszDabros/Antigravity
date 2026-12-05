@@ -12,12 +12,12 @@ Poniższa tabela zawiera zestawienie wszystkich kluczowych wymiarów niezbędnyc
 
 | Parametr | Rząd Górny (Zegar) | Rząd Dolny (Wyniki) | Obudowa / Płyta MDF |
 | :--- | :--- | :--- | :--- |
-| **Wymiary Cyfry** | 80 mm (szer.) x 144 mm (wys.) | 110 mm (szer.) x 200 mm (wys.) | **860 mm (szer.) x 630 mm (wys.)** |
-| **Szerokość Segmentu** | 18 mm (front) | 25 mm (front) | Grubość rdzenia MDF: **18 mm** |
+| **Wymiary Cyfry** | 80 mm (szer.) x 144 mm (wys.) | 150 mm (szer.) x 270 mm (wys.) | **860 mm (szer.) x 630 mm (wys.)** |
+| **Szerokość Segmentu** | 18 mm (front) | 32 mm (front) | Grubość rdzenia MDF: **18 mm** |
 | **Głębokość Frezowania** | 12 - 15 mm | 12 - 15 mm | Plecy obudowy (HDF): **3 mm** |
 | **Kąt Ścianek Komory** | 45 stopni | 45 stopni | Ramka zewnętrzna (szerokość): **40 mm** |
-| **Szerokość Dna Slotu** | 10 mm (pod taśmę LED) | 11 mm (pod taśmę LED) | Mostki między segmentami: **5 - 7 mm** |
-| **Długość Segmentu** | 58 mm | 50 mm | Średnica otworów na kable: **5 mm** |
+| **Szerokość Dna Slotu** | 10 mm (pod taśmę LED) | 14 mm (pod taśmę LED) | Mostki między segmentami: **5 - 7 mm** |
+| **Długość Segmentu** | 58 mm | 68 mm (pod 4 LED) | Średnica otworów na kable: **5 mm** |
 
 ---
 
@@ -34,7 +34,7 @@ Poniższa tabela zawiera zestawienie wszystkich kluczowych wymiarów niezbędnyc
 |    [ Odstęp Międzyrzędowy: 70 mm ]                                           |
 |                                                                              |
 |      (CYFRA 1)     (CYFRA 2)                     (CYFRA 3)     (CYFRA 4)     |
-|     110x200 mm    110x200 mm                    110x200 mm    110x200 mm     |
+|     150x270 mm    150x270 mm                    150x270 mm    150x270 mm     |
 |                                                                              |
 |    [ Margines Dolny: 60 mm ]                                                 |
 |                                                                              |
