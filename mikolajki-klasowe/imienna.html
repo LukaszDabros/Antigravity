@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mikołajki Klasowe — Losowanie z Listą Imienną</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="imienna.css" />
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">🎅</div>
+        <div>
+          <h1>Mikołajki Klasowe</h1>
+          <p class="subtitle">Wersja z listą imienną · Tajny Mikołaj bez podglądu par</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="version-switch" aria-label="Wybór wersji strony">
+          <a href="index.html" class="ver-link">🔢 Wersja z numerami</a>
+          <a href="imienna.html" class="ver-link active">📝 Wersja z listą imienną</a>
+        </div>
+        <div class="header-pills" id="headerSummary">
+          <span class="pill pill-storage" id="storageBadge">⏳ Sprawdzanie...</span>
+          <span class="pill pill-boy">👦 <strong id="hdrBoys">12</strong> chłopców</span>
+          <span class="pill pill-girl">👧 <strong id="hdrGirls">18</strong> dziewczyn</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="tab-nav" role="tablist" aria-label="Tryby losowania">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="kiosk" id="tab-kiosk">
+        <span class="tab-icon">🎁</span>
+        <span>Losowanie w klasie</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="envelopes" id="tab-envelopes">
+        <span class="tab-icon">✉️</span>
+        <span>Linki i wydruk</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="check" id="tab-check">
+        <span class="tab-icon">🔑</span>
+        <span>Sprawdź mój los</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="rules" id="tab-rules">
+        <span class="tab-icon">📖</span>
+        <span>Jak to działa?</span>
+      </button>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <!-- ============================================================
+           TAB 1: KONFIGURACJA LISTY IMIENNEJ / KIOSK
+      ============================================================ -->
+      <section class="tab-panel active" id="panel-kiosk" role="tabpanel" aria-labelledby="tab-kiosk">
+
+        <!-- STATE A: SETUP WITH NAMED LISTS -->
+        <div id="kioskSetup" class="card">
+          <div class="card-header-center">
+            <span class="eyebrow">Lista imienna klasy</span>
+            <h2>Wprowadź imiona i rozpocznij losowanie</h2>
+            <p class="lead">
+              Wpisz lub wklej listę uczniów (po jednej osobie w linii) z podziałem na chłopców i dziewczyny.
+              Na start przygotowaliśmy przykładową klasę <strong>12 chłopców i 18 dziewczyn</strong> — możesz ją od razu podmienić na swoją.
+            </p>
+          </div>
+
+          <div class="quick-list-bar">
+            <span class="quick-list-info">Łącznie na liście: <strong id="setupTotalNames">30</strong> osób</span>
+            <div class="quick-list-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="loadSampleBtn">✨ Przykładowa klasa (12 + 18)</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="clearListsBtn">🗑 Wyczyść listy</button>
+            </div>
+          </div>
+
+          <div class="name-lists-grid">
+            <!-- Boys list -->
+            <div class="name-list-card name-list-boy">
+              <div class="name-list-header">
+                <label for="boysTextarea" class="name-list-title">👦 Chłopcy</label>
+                <span class="name-count-pill pill-boy"><strong id="boysListCount">12</strong> osób</span>
+              </div>
+              <p class="name-list-hint">Jedno imię (lub imię i nazwisko) w każdej linii</p>
+              <textarea
+                id="boysTextarea"
+                class="name-textarea"
+                rows="13"
+                spellcheck="false"
+                placeholder="np.&#10;Jakub Kowalski&#10;Kacper Nowak&#10;..."
+              ></textarea>
+            </div>
+
+            <!-- Girls list -->
+            <div class="name-list-card name-list-girl">
+              <div class="name-list-header">
+                <label for="girlsTextarea" class="name-list-title">👧 Dziewczyny</label>
+                <span class="name-count-pill pill-girl"><strong id="girlsListCount">18</strong> osób</span>
+              </div>
+              <p class="name-list-hint">Jedno imię (lub imię i nazwisko) w każdej linii</p>
+              <textarea
+                id="girlsTextarea"
+                class="name-textarea"
+                rows="13"
+                spellcheck="false"
+                placeholder="np.&#10;Zuzanna Wiśniewska&#10;Julia Wójcik&#10;..."
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Options -->
+          <div class="options-row options-single-col">
+            <div class="option-group">
+              <span class="option-title">Zasada losowania par</span>
+              <div class="segmented" role="radiogroup" aria-label="Zasada losowania par">
+                <label class="seg-option">
+                  <input type="radio" name="pairingMode" value="all" checked />
+                  <span>Wszyscy ze wszystkimi</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="pairingMode" value="same-gender" />
+                  <span>Tylko w ramach tej samej płci</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Exclusions -->
+          <details class="exclusions-details" id="exclusionsDetails">
+            <summary class="exclusions-summary">
+              <span>🚫 Opcjonalne wykluczenia par (np. rodzeństwo lub para z zeszłego roku)</span>
+              <span class="excl-badge" id="exclCountBadge">0</span>
+            </summary>
+            <div class="exclusions-body">
+              <p class="muted excl-help">
+                Jeśli nie chcesz, aby dwie konkretne osoby mogły się wylosować, dodaj parę poniżej.
+              </p>
+              <div class="excl-builder">
+                <select id="exclPersonA" class="excl-select" aria-label="Pierwsza osoba"></select>
+                <span class="excl-sep">≠</span>
+                <select id="exclPersonB" class="excl-select" aria-label="Druga osoba"></select>
+                <label class="excl-mutual">
+                  <input type="checkbox" id="exclMutual" checked />
+                  <span>W obie strony</span>
+                </label>
+                <button type="button" class="btn btn-outline btn-sm" id="addExclusionBtn">+ Dodaj</button>
+              </div>
+              <div class="excl-list" id="exclusionsList"></div>
+            </div>
+          </details>
+
+          <!-- Admin Password -->
+          <div class="admin-password-box">
+            <label for="adminPasswordInput">🔐 Hasło organizatora (do wyczyszczenia losowania i podglądu linków)</label>
+            <p class="admin-password-hint">
+              Zapamiętaj to hasło (min. 4 znaki). Lista imion oraz wylosowane pary zostaną zapamiętane na serwerze aż do wyczyszczenia tym hasłem.
+            </p>
+            <div class="password-input-wrap">
+              <input
+                type="password"
+                id="adminPasswordInput"
+                class="password-input"
+                placeholder="Wpisz hasło organizatora (np. Mikolaj2026)"
+                autocomplete="new-password"
+              />
+              <button type="button" class="btn btn-outline btn-sm" id="toggleSetupPwdBtn" aria-label="Pokaż lub ukryj hasło">👁️</button>
+            </div>
+          </div>
+
+          <p id="setupError" class="inline-error" hidden></p>
+
+          <div class="cta-row">
+            <button type="button" class="btn btn-primary btn-lg" id="startDrawBtn">
+              🎲 Zapisz losowanie na serwerze i rozpocznij
+            </button>
+          </div>
+        </div>
+
+        <!-- STATE B: ACTIVE KIOSK -->
+        <div id="kioskActive" hidden>
+          <!-- Progress -->
+          <div class="card progress-card">
+            <div class="progress-stats">
+              <div class="stat-item">
+                <span class="stat-label">Odebrano losów</span>
+                <strong class="stat-value"><span id="claimedTotal">0</span> / <span id="totalParticipants">30</span></strong>
+              </div>
+              <div class="stat-divider"></div>
+              <div class="stat-item stat-boy">
+                <span class="stat-label">Pozostali chłopcy</span>
+                <strong class="stat-value"><span id="remainingBoys">12</span> / <span id="totalBoys">12</span></strong>
+              </div>
+              <div class="stat-item stat-girl">
+                <span class="stat-label">Pozostałe dziewczyny</span>
+                <strong class="stat-value"><span id="remainingGirls">18</span> / <span id="totalGirls">18</span></strong>
+              </div>
+            </div>
+
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+
+            <div class="progress-actions">
+              <div>
+                <span class="progress-hint">Po odebraniu losu kafel ucznia zostaje zablokowany dla prywatności.</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="refreshStateBtn">↻ Odśwież stan</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="resetDrawBtn">🔒 Wyczyść / Edytuj listę</button>
+            </div>
+          </div>
+
+          <!-- Step 1: Select your name from board -->
+          <div id="kioskPickScreen" class="card kiosk-stage">
+            <div class="privacy-pill">🔒 Ekran prywatny — podchodźcie pojedynczo</div>
+            <h2>Kliknij swoje imię, aby sprawdzić los</h2>
+            <p class="stage-desc">
+              Po kliknięciu system poprosi o potwierdzenie, pokaże osobę, dla której kupujesz prezent, a następnie zablokuje Twój kafelek.
+            </p>
+
+            <div class="search-bar-wrap">
+              <input
+                type="search"
+                id="kioskSearchInput"
+                class="kiosk-search"
+                placeholder="🔍 Szybko wyszukaj swoje imię..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="board-columns">
+              <div class="board-col">
+                <div class="board-col-header env-header-boy">
+                  <span>👦 Chłopcy</span>
+                  <span id="boardBoyRem">12 wolnych</span>
+                </div>
+                <div class="person-grid" id="boyBoardGrid"></div>
+              </div>
+
+              <div class="board-col">
+                <div class="board-col-header env-header-girl">
+                  <span>👧 Dziewczyny</span>
+                  <span id="boardGirlRem">18 wolnych</span>
+                </div>
+                <div class="person-grid" id="girlBoardGrid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 1.5: Confirm identity before revealing -->
+          <div id="kioskConfirmScreen" class="card kiosk-stage confirm-card" hidden>
+            <div class="privacy-pill privacy-warn">✋ Potwierdź tożsamość przed odkryciem</div>
+            <p class="confirm-kicker">Wybrana osoba:</p>
+            <div class="confirm-name" id="confirmPersonName">Anna Nowak</div>
+            <span class="gender-badge" id="confirmPersonGender">👧 Dziewczyna</span>
+            <p class="stage-desc confirm-desc">
+              Upewnij się, że to na pewno <strong>Twoje imię</strong> oraz że nikt nie patrzy teraz w ekran.
+              Po odkryciu losu kafelek zostanie oznaczony jako odebrany.
+            </p>
+            <div class="cta-row">
+              <button type="button" class="btn btn-outline" id="cancelConfirmBtn">← To nie ja, wróć</button>
+              <button type="button" class="btn btn-primary btn-lg" id="proceedRevealBtn">🎁 Tak, to ja — pokaż mój los</button>
+            </div>
+          </div>
+
+          <!-- Step 2: Reveal screen -->
+          <div id="kioskRevealScreen" class="card kiosk-stage reveal-card" hidden>
+            <div class="reveal-top-bar">
+              <span class="privacy-pill privacy-warn">👀 Upewnij się, że nikt nie zagląda w ekran</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="toggleBlurBtn">🙈 Zasłoń na chwilę</button>
+            </div>
+
+            <div id="revealSensitiveContent" class="reveal-content">
+              <div class="ticket-pair">
+                <!-- Giver -->
+                <div class="ticket-box ticket-own" id="revealOwnBox">
+                  <span class="ticket-kicker">TWOJE IMIĘ</span>
+                  <div class="ticket-name" id="revealOwnName">Jan Kowalski</div>
+                  <span class="gender-badge" id="revealOwnGender">👦 Chłopiec</span>
+                  <p class="ticket-help">
+                    Jesteś Tajnym Mikołajem — nie zdradzaj nikomu, kogo wylosowałeś/aś!
+                  </p>
+                </div>
+
+                <div class="ticket-arrow" aria-hidden="true">
+                  <span>🎁</span>
+                  <small>kupujesz dla</small>
+                </div>
+
+                <!-- Target -->
+                <div class="ticket-box ticket-target" id="revealTargetBox">
+                  <span class="ticket-kicker">WYLOSOWANA OSOBA</span>
+                  <div class="ticket-name" id="revealTargetName">Zuzanna Wiśniewska</div>
+                  <span class="gender-badge" id="revealTargetGender">👧 Dziewczyna</span>
+                  <p class="ticket-help" id="revealTargetHelp">
+                    Przygotuj prezent i podpisz paczkę imieniem wylosowanej osoby (bez swojego podpisu!).
+                  </p>
+                </div>
+              </div>
+
+              <!-- Recovery code -->
+              <div class="code-box">
+                <div class="code-box-info">
+                  <span class="code-label">🔑 Twój zaszyfrowany kod przypomnienia</span>
+                  <p class="code-desc">Zapisz kod (lub skopiuj) — możesz nim później sprawdzić swój los w zakładce <em>„Sprawdź mój los”</em>.</p>
+                </div>
+                <div class="code-value-wrap">
+                  <code class="secret-code secret-code-compact" id="revealSecretCode">MKI-...</code>
+                  <button type="button" class="btn btn-outline btn-sm" id="copyRevealCodeBtn">Kopiuj</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="reveal-footer">
+              <button type="button" class="btn btn-primary btn-lg" id="confirmAndHideBtn">
+                ✅ Zapamiętałem/am — ukryj i zablokuj mój los
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 3: Done -->
+          <div id="kioskDoneScreen" class="card kiosk-stage done-card" hidden>
+            <div class="done-emoji" aria-hidden="true">🎉🎄🎁</div>
+            <h2>Wszyscy odebrali swoje losy!</h2>
+            <p class="stage-desc">
+              Każda z <strong id="doneTotalCount">30</strong> osób z listy zna już adresata swojego prezentu.
+              Nikt nie wylosował samego siebie, a wszystkie wykluczenia zostały zachowane.
+            </p>
+            <div class="cta-row">
+              <button type="button" class="btn btn-outline" id="doneOpenEnvelopesBtn">✉️ Linki i wydruk losów</button>
+              <button type="button" class="btn btn-ghost btn-danger-text" id="doneResetBtn">↻ Nowe losowanie</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 2: LINKI I WYDRUK (ZDALNE / PAPIEROWE)
+      ============================================================ -->
+      <section class="tab-panel" id="panel-envelopes" role="tabpanel" aria-labelledby="tab-envelopes" hidden>
+        <div class="card">
+          <div class="panel-top">
+            <div>
+              <span class="eyebrow">Rozsyłanie zdalne lub papierowe</span>
+              <h2>Zapieczętowane linki i losy do wydruku</h2>
+              <p class="muted">
+                Organizator widzi <strong>wyłącznie imię odbiorcy losu</strong> — zaszyfrowane kody nie zdradzają, kogo dana osoba wylosowała.
+                Skopiuj linki do wysłania (np. na Messengerze / Librusie) albo wydrukuj 30 składanych karteczek.
+              </p>
+            </div>
+            <div class="panel-actions" id="envelopesTopActions" hidden>
+              <button type="button" class="btn btn-outline btn-sm" id="lockEnvelopesBtn">🔒 Zablokuj</button>
+              <button type="button" class="btn btn-primary" id="printTicketsBtn">🖨️ Drukuj losy do wycięcia</button>
+            </div>
+          </div>
+
+          <div id="envelopesEmpty" class="empty-state">
+            <div class="empty-icon">✉️</div>
+            <h3>Brak aktywnego losowania</h3>
+            <p>Wprowadź listę imienną w pierwszej zakładce i wygeneruj losowanie, aby utworzyć prywatne linki i losy do druku.</p>
+            <button type="button" class="btn btn-primary" id="goToSetupFromEnvelopesBtn">Przejdź do listy imiennej</button>
+          </div>
+
+          <div id="envelopesLocked" class="locked-panel" hidden>
+            <div class="empty-icon">🔐</div>
+            <h3>Panel organizatora jest zablokowany</h3>
+            <p class="muted">Wpisz hasło organizatora, aby odblokować prywatne linki, kody oraz wydruk losów.</p>
+            <form id="unlockEnvelopesForm" class="locked-form" novalidate>
+              <div class="input-group">
+                <input type="password" id="unlockEnvelopesInput" class="password-input" placeholder="Hasło organizatora" autocomplete="current-password" />
+                <button type="submit" class="btn btn-primary">Odblokuj</button>
+              </div>
+              <p id="unlockEnvelopesError" class="inline-error" hidden></p>
+            </form>
+          </div>
+
+          <div id="envelopesContent" hidden>
+            <div class="envelope-sections">
+              <div class="env-group">
+                <div class="env-group-header env-header-boy">
+                  <span>👦 Koperty — Chłopcy</span>
+                  <span class="env-count" id="envBoyCount">12 osób</span>
+                </div>
+                <div class="envelope-grid" id="boyEnvelopesGrid"></div>
+              </div>
+
+              <div class="env-group">
+                <div class="env-group-header env-header-girl">
+                  <span>👧 Koperty — Dziewczyny</span>
+                  <span class="env-count" id="envGirlCount">18 osób</span>
+                </div>
+                <div class="envelope-grid" id="girlEnvelopesGrid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 3: SPRAWDŹ MÓJ LOS
+      ============================================================ -->
+      <section class="tab-panel" id="panel-check" role="tabpanel" aria-labelledby="tab-check" hidden>
+        <div class="card card-narrow">
+          <div class="card-header-center">
+            <span class="eyebrow">Odczyt osobistego losu</span>
+            <h2>Sprawdź, kogo wylosowałeś/aś</h2>
+            <p class="muted">
+              Wklej swój zaszyfrowany kod (zaczynający się od <code>MKI-...</code>) lub otwórz otrzymany prywatny link.
+              Kod jest odszyfrowywany wyłącznie w Twojej przeglądarce.
+            </p>
+          </div>
+
+          <form id="checkCodeForm" class="code-form" novalidate>
+            <div class="input-group">
+              <input
+                type="text"
+                id="codeInput"
+                class="code-input code-input-named"
+                placeholder="Wklej kod MKI-..."
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Wklej swój tajny kod"
+              />
+              <button type="submit" class="btn btn-primary">Odkryj los</button>
+            </div>
+            <p id="checkCodeError" class="inline-error" hidden></p>
+          </form>
+
+          <div id="checkResultWrap" class="check-result-wrap" hidden>
+            <div class="ticket-pair">
+              <div class="ticket-box ticket-own" id="checkOwnBox">
+                <span class="ticket-kicker">LOS NALEŻY DO</span>
+                <div class="ticket-name" id="checkOwnName">Jan Kowalski</div>
+                <span class="gender-badge" id="checkOwnGender">👦 Chłopiec</span>
+                <p class="ticket-help">Zachowaj tajemnicę aż do Mikołajek!</p>
+              </div>
+
+              <div class="ticket-arrow" aria-hidden="true">
+                <span>🎁</span>
+                <small>kupujesz dla</small>
+              </div>
+
+              <div class="ticket-box ticket-target" id="checkTargetBox">
+                <span class="ticket-kicker">WYLOSOWANA OSOBA</span>
+                <div class="ticket-name" id="checkTargetName">Zuzanna Wiśniewska</div>
+                <span class="gender-badge" id="checkTargetGender">👧 Dziewczyna</span>
+                <p class="ticket-help" id="checkTargetHelp">Kup prezent i podpisz go imieniem tej osoby.</p>
+              </div>
+            </div>
+
+            <div class="cta-row">
+              <button type="button" class="btn btn-outline" id="hideCheckResultBtn">🙈 Ukryj wynik</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 4: JAK TO DZIAŁA?
+      ============================================================ -->
+      <section class="tab-panel" id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+        <div class="card">
+          <div class="card-header-center">
+            <span class="eyebrow">Tajny Mikołaj z listą imienną</span>
+            <h2>Jak działa losowanie imienne bez zdradzania par?</h2>
+            <p class="lead">
+              W tej wersji każdy zna imię osoby, której kupuje prezent, ale <strong>nikt nie wie, kto kupuje prezent jemu</strong> —
+              nawet nauczyciel lub uczeń organizujący losowanie.
+            </p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="how-step">
+              <div class="how-num">1</div>
+              <h3>Lista 12 chłopców i 18 dziewczyn</h3>
+              <p>
+                Wklejasz imiona w dwóch kolumnach (chłopcy i dziewczyny). Możesz opcjonalnie wskazać wykluczenia
+                (np. żeby rodzeństwo się nie wylosowało) lub ograniczyć losowanie do tej samej płci.
+              </p>
+            </div>
+
+            <div class="how-step">
+              <div class="how-num">2</div>
+              <h3>Bezpieczne losowanie przy jednym ekranie</h3>
+              <p>
+                W zakładce <strong>Losowanie w klasie</strong> uczniowie klikają swoje imię, potwierdzają tożsamość
+                i odkrywają wylosowaną osobę. Po kliknięciu „Zapamiętałem/am” kafelek blokuje się, aby nikt inny nie zajrzał.
+              </p>
+            </div>
+
+            <div class="how-step">
+              <div class="how-num">3</div>
+              <h3>Prywatne linki lub karteczki do druku</h3>
+              <p>
+                W zakładce <strong>Linki i wydruk</strong> organizator widzi tylko imię ucznia i zaszyfrowany kod/link
+                (bez nazwy wylosowanej osoby). Może wysłać linki zdalnie albo wydrukować 30 składanych losów imiennych.
+              </p>
+            </div>
+
+            <div class="how-step">
+              <div class="how-num">4</div>
+              <h3>Szyfrowane kody bez serwera</h3>
+              <p>
+                Każdy kod <code>MKI-...</code> zawiera zaszyfrowaną parę wraz z sumą kontrolną.
+                Odczyt działa w przeglądarce ucznia bez bazy danych i bez przesyłania listy imiennej do internetu.
+              </p>
+            </div>
+          </div>
+
+          <div class="security-note">
+            <strong>💡 Potrzebujesz wersji bez żadnych imion?</strong> Przełącz się na górze strony na
+            <a href="index.html" class="inline-link">Wersję z numerami (podwójnie anonimową)</a>.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Mikołajki Klasowe · Wersja z Listą Imienną</span>
+    </footer>
+  </div>
+
+  <!-- MODAL: WYCZYSZCZENIE LOSOWANIA NA HASŁO -->
+  <div class="modal-backdrop" id="resetPasswordModal" hidden>
+    <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+      <div class="modal-header">
+        <h3 id="resetModalTitle">🔒 Wyczyść losowanie</h3>
+        <button type="button" class="icon-close" id="closeResetModal" aria-label="Zamknij">✕</button>
+      </div>
+      <p class="muted modal-desc">
+        Wpisz <strong>hasło organizatora</strong> ustawione przy tworzeniu losowania, aby wyczyścić dane z serwera i wrócić do edycji listy imiennej.
+      </p>
+      <form id="resetPasswordForm" novalidate>
+        <input
+          type="password"
+          id="resetPasswordInput"
+          class="password-input"
+          style="width: 100%; margin-bottom: 10px;"
+          placeholder="Wpisz hasło organizatora"
+          autocomplete="current-password"
+        />
+        <p id="resetPasswordError" class="inline-error" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancelResetModal">Anuluj</button>
+          <button type="submit" class="btn btn-primary" id="confirmResetSubmit">Wyczyść losowanie</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- PRINT-ONLY AREA -->
+  <section id="printArea" class="print-area" aria-hidden="true"></section>
+
+  <script src="imienna.js"></script>
+</body>
+</html>

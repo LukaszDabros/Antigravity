@@ -1,0 +1,430 @@
+/* ==========================================================================
+   Mikołajki Klasowe — Dodatkowe style dla wersji z listą imienną
+   ========================================================================== */
+
+.quick-list-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.quick-list-info {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.quick-list-info strong {
+  color: var(--pine);
+}
+
+.quick-list-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.name-lists-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.name-list-card {
+  border-radius: var(--radius-md);
+  padding: 16px;
+  border: 1.5px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.name-list-boy {
+  background: var(--boy-bg);
+  border-color: var(--boy-border);
+}
+
+.name-list-girl {
+  background: var(--girl-bg);
+  border-color: var(--girl-border);
+}
+
+.name-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name-list-title {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.name-count-pill {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.name-list-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.name-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 240px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  padding: 12px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.name-textarea:focus {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px rgba(22, 78, 59, 0.12);
+}
+
+.options-single-col {
+  grid-template-columns: 1fr;
+  margin-bottom: 16px;
+}
+
+/* Exclusions collapsible */
+.exclusions-details {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.exclusions-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--pine);
+}
+
+.exclusions-summary::-webkit-details-marker {
+  display: none;
+}
+
+.excl-badge {
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.exclusions-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.excl-help {
+  margin: 12px 0;
+  font-size: 0.85rem;
+}
+
+.excl-builder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.excl-select {
+  flex: 1;
+  min-width: 160px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.excl-sep {
+  font-weight: 800;
+  color: var(--crimson);
+}
+
+.excl-mutual {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.excl-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.excl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 5px 10px 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.excl-remove {
+  border: none;
+  background: var(--crimson-soft);
+  color: var(--crimson);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+/* Kiosk Board */
+.progress-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.search-bar-wrap {
+  max-width: 420px;
+  margin: 0 auto 22px;
+}
+
+.kiosk-search {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  font-family: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kiosk-search:focus {
+  border-color: var(--pine);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(22, 78, 59, 0.12);
+}
+
+.board-columns {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+  text-align: left;
+}
+
+.board-col-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 10px;
+}
+
+.person-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 8px;
+}
+
+.person-tile {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 11px 12px;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.person-tile-boy:hover:not(:disabled) {
+  border-color: var(--boy);
+  background: var(--boy-bg);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.person-tile-girl:hover:not(:disabled) {
+  border-color: var(--girl);
+  background: var(--girl-bg);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.person-tile-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.person-tile-status {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.person-tile:disabled {
+  background: #f4f2ee;
+  border-color: #e4dfd6;
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.person-tile:disabled .person-tile-name {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.person-tile:disabled .person-tile-status {
+  color: var(--pine);
+}
+
+/* Confirm screen */
+.confirm-card {
+  max-width: 580px;
+  margin: 0 auto;
+}
+
+.confirm-kicker {
+  margin: 8px 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.confirm-name {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  font-weight: 700;
+  color: var(--pine);
+  margin-bottom: 10px;
+}
+
+.confirm-desc {
+  margin-top: 6px;
+}
+
+/* Ticket name typography */
+.ticket-name {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3.2vw, 1.95rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+  margin: 4px 0 12px;
+  word-break: break-word;
+}
+
+.ticket-box.theme-boy .ticket-name {
+  color: var(--boy);
+}
+
+.ticket-box.theme-girl .ticket-name {
+  color: var(--girl);
+}
+
+.secret-code-compact {
+  font-size: 0.82rem;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-input-named {
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.env-status-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--pine);
+  background: var(--pine-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.inline-link {
+  color: var(--pine);
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .name-lists-grid,
+  .board-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .header-right {
+    align-items: flex-start;
+  }
+}
+
+@media print {
+  .print-col-name strong {
+    font-size: 11.5pt;
+  }
+
+  .print-code-line-small {
+    font-size: 6.8pt;
+    word-break: break-all;
+  }
+}
