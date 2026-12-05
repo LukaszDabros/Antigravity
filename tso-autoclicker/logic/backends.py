@@ -1,0 +1,699 @@
+import base64
+import ctypes
+import glob
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import cv2
+import numpy as np
+import pyautogui
+from websockets.sync.client import connect as ws_connect
+
+
+DEFAULT_TSO_URL = "https://www.thesettlersonline.pl/pl/strona-g%C5%82%C3%B3wna"
+PINKY_EXT_ID = "eijmklfnehnnkbfcoabieogaomookbna"
+PINKY_STORE_URL = f"https://chromewebstore.google.com/detail/pinky/{PINKY_EXT_ID}"
+
+# --- DirectInput Win32 structures for reliable key presses in Unity WebGL (Desktop mode) ---
+_PUL = ctypes.POINTER(ctypes.c_ulong)
+
+
+class _KeyBdInput(ctypes.Structure):
+    _fields_ = [
+        ("wVk", ctypes.c_ushort),
+        ("wScan", ctypes.c_ushort),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", _PUL),
+    ]
+
+
+class _HardwareInput(ctypes.Structure):
+    _fields_ = [
+        ("uMsg", ctypes.c_ulong),
+        ("wParamL", ctypes.c_short),
+        ("wParamH", ctypes.c_ushort),
+    ]
+
+
+class _MouseInput(ctypes.Structure):
+    _fields_ = [
+        ("dx", ctypes.c_long),
+        ("dy", ctypes.c_long),
+        ("mouseData", ctypes.c_ulong),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", _PUL),
+    ]
+
+
+class _InputI(ctypes.Union):
+    _fields_ = [("ki", _KeyBdInput), ("mi", _MouseInput), ("hi", _HardwareInput)]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_ulong), ("ii", _InputI)]
+
+
+_DIGIT_SCAN_CODES = {
+    "1": 0x02, "2": 0x03, "3": 0x04, "4": 0x05, "5": 0x06,
+    "6": 0x07, "7": 0x08, "8": 0x09, "9": 0x0A, "0": 0x0B,
+}
+
+
+def _send_direct_key(scan_code, key_up=False):
+    extra = ctypes.c_ulong(0)
+    flags = 0x0008 | (0x0002 if key_up else 0x0000)
+    ii = _InputI()
+    ii.ki = _KeyBdInput(0, scan_code, flags, 0, ctypes.pointer(extra))
+    inp = _Input(ctypes.c_ulong(1), ii)
+    ctypes.windll.user32.SendInput(1, ctypes.pointer(inp), ctypes.sizeof(inp))
+
+
+class DesktopBackend:
+    """Standard screen/mouse backend using PyAutoGUI (requires game visible on screen)."""
+
+    name = "desktop"
+
+    def size(self):
+        return pyautogui.size()
+
+    def screenshot_bgr(self, region=None):
+        if region:
+            rx, ry, rw, rh = [int(v) for v in region]
+            img = pyautogui.screenshot(region=(rx, ry, rw, rh))
+        else:
+            img = pyautogui.screenshot()
+        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+
+    def move_to(self, x, y, duration=0.02):
+        pyautogui.moveTo(int(x), int(y), duration=duration)
+
+    def move_rel(self, dx, dy, duration=0.02):
+        pyautogui.moveRel(int(dx), int(dy), duration=duration)
+
+    def mouse_down(self, x, y):
+        pyautogui.mouseDown(x=int(x), y=int(y))
+
+    def mouse_up(self, x, y):
+        pyautogui.mouseUp(x=int(x), y=int(y))
+
+    def scroll(self, delta):
+        pyautogui.scroll(int(delta))
+
+    def press_key(self, key_char, hold=0.08):
+        """Sends a hardware DirectInput keypress (reliable for TSO sector keys 1-9)."""
+        key_str = str(key_char)
+        if key_str in _DIGIT_SCAN_CODES:
+            code = _DIGIT_SCAN_CODES[key_str]
+            _send_direct_key(code, key_up=False)
+            time.sleep(hold)
+            _send_direct_key(code, key_up=True)
+        else:
+            pyautogui.press(key_str)
+
+    def close(self):
+        pass
+
+
+class CDPBrowserBackend:
+    """
+    Background browser backend using native Chrome DevTools Protocol (CDP) over WebSockets.
+    Captures screenshots and dispatches mouse/wheel events directly to a dedicated Chrome tab
+    completely in the background — never touching the user's physical mouse or screen!
+    """
+
+    name = "cdp"
+
+    def __init__(self, profile_dir, port=9222, default_url=DEFAULT_TSO_URL):
+        self.profile_dir = profile_dir
+        self.port = int(port)
+        self.default_url = default_url
+
+        self._lock = threading.Lock()
+        self._ws = None
+        self._msg_id = 0
+        self._proc = None
+        self._target_id = None
+        self._tab_title = ""
+        self._tab_url = ""
+        self._cur_x = 100
+        self._cur_y = 100
+        self._viewport = (1904, 960)
+        self._hidden = False
+
+    # ------------------------------------------------------------------
+    # Browser process & tab discovery
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def find_browser_executable():
+        candidates = [
+            os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+            os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+            os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+        ]
+        for path in candidates:
+            if path and os.path.exists(path):
+                return path
+        return None
+
+    def _http_json(self, path, timeout=2.0):
+        url = f"http://127.0.0.1:{self.port}{path}"
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def is_browser_running(self):
+        try:
+            self._http_json("/json/version", timeout=1.0)
+            return True
+        except Exception:
+            return False
+
+    def is_pinky_installed(self):
+        """Checks whether the Pinky extension is installed inside our dedicated persistent profile."""
+        pattern = os.path.join(self.profile_dir, "*", "Extensions", PINKY_EXT_ID, "*", "manifest.json")
+        return len(glob.glob(pattern)) > 0
+
+    def _prepare_sideload_pinky(self):
+        """Finds Pinky in the user's main Chrome/Edge profile and prepares a clean copy for --load-extension."""
+        roots = [
+            os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\User Data"),
+            os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Edge\User Data"),
+        ]
+        found_versions = []
+        for root in roots:
+            pattern = os.path.join(root, "*", "Extensions", PINKY_EXT_ID, "*", "manifest.json")
+            for mf in glob.glob(pattern):
+                found_versions.append(os.path.dirname(mf))
+        if not found_versions:
+            return None
+
+        src_dir = sorted(found_versions)[-1]
+        dst_dir = os.path.join(self.profile_dir, "_sideload_pinky")
+        try:
+            if os.path.exists(dst_dir):
+                shutil.rmtree(dst_dir, ignore_errors=True)
+            shutil.copytree(src_dir, dst_dir, ignore=shutil.ignore_patterns("_metadata"))
+            if os.path.exists(os.path.join(dst_dir, "manifest.json")):
+                return dst_dir
+        except Exception:
+            pass
+        return None
+
+    def launch_browser(self, url=None, hidden=False):
+        """Launches (or reuses) a dedicated Chrome window with background WebGL rendering enabled."""
+        target_url = url or self.default_url
+
+        if self.is_browser_running():
+            ok, msg = self.connect()
+            if ok:
+                # Always ensure the window is rescued onto the visible screen if user clicked "Open/Reconnect"
+                self.set_window_hidden(bool(hidden))
+            return ok, ("Połączono z otwartym oknem gry." if ok else msg)
+
+        exe = self.find_browser_executable()
+        if not exe:
+            return False, "Nie znaleziono przeglądarki Chrome ani Edge na komputerze."
+
+        os.makedirs(self.profile_dir, exist_ok=True)
+
+        args = [
+            exe,
+            f"--remote-debugging-port={self.port}",
+            f"--user-data-dir={self.profile_dir}",
+            "--window-size=1920,1080",
+            "--window-position=30,20",
+            "--disable-background-timer-throttling",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling",
+            "--no-first-run",
+            "--no-default-browser-check",
+        ]
+
+        # If Pinky isn't installed in the dedicated profile yet, also try side-loading from main profile
+        if not self.is_pinky_installed():
+            sideload_dir = self._prepare_sideload_pinky()
+            if sideload_dir:
+                args.append(f"--load-extension={sideload_dir}")
+
+        args.extend(["--new-window", target_url])
+
+        try:
+            self._proc = subprocess.Popen(
+                args,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            return False, f"Nie udało się uruchomić przeglądarki: {e}"
+
+        self._hidden = bool(hidden)
+
+        # Wait up to 10s for CDP HTTP endpoint to come up
+        deadline = time.time() + 10.0
+        while time.time() < deadline:
+            if self.is_browser_running():
+                break
+            time.sleep(0.2)
+        else:
+            return False, "Przeglądarka uruchomiła się, ale port debugowania CDP nie odpowiada."
+
+        ok, msg = self.connect()
+        if not ok:
+            return False, msg
+
+        # Rescue window onto visible monitor (overrides any stale off-screen coordinates saved in Chrome Preferences!)
+        self.set_window_hidden(bool(hidden))
+        return True, "Uruchomiono dedykowane okno gry. Zaloguj się w TSO, a potem możesz je schować pod innymi oknami."
+
+    def _pick_game_tab(self):
+        tabs = self._http_json("/json/list", timeout=2.0)
+        page_tabs = [
+            t for t in tabs
+            if t.get("type") == "page"
+            and t.get("webSocketDebuggerUrl")
+            and not t.get("url", "").startswith(("devtools://", "chrome://", "chrome-extension://", "edge://"))
+        ]
+        if not page_tabs:
+            return None
+
+        # Priority 1: actual active TSO game tab (/gra or /play)
+        for t in page_tabs:
+            u = (t.get("url") or "").lower()
+            if "thesettlersonline" in u and ("/gra" in u or "/play" in u):
+                return t
+        # Priority 2: any TSO tab (homepage / login)
+        for t in page_tabs:
+            u = (t.get("url") or "").lower()
+            title = (t.get("title") or "").lower()
+            if "thesettlersonline" in u or "settlers" in title:
+                return t
+        # Fallback: first regular page tab
+        return page_tabs[0]
+
+    def connect(self):
+        """Connects (or reconnects) the CDP WebSocket to the TSO game tab."""
+        with self._lock:
+            self._close_ws_unlocked()
+            try:
+                tab = self._pick_game_tab()
+            except Exception as e:
+                return False, f"Brak połączenia z oknem gry (port {self.port}): {e}"
+
+            if not tab:
+                return False, "Nie znaleziono otwartej karty w oknie gry."
+
+            ws_url = tab["webSocketDebuggerUrl"]
+            try:
+                self._ws = ws_connect(ws_url, max_size=50 * 1024 * 1024, open_timeout=5.0, close_timeout=2.0)
+                self._target_id = tab.get("id")
+                self._tab_title = tab.get("title", "")
+                self._tab_url = tab.get("url", "")
+            except Exception as e:
+                self._ws = None
+                return False, f"Błąd połączenia WebSocket CDP: {e}"
+
+        # Keep Unity WebGL active as if focused even when covered or off-screen!
+        try:
+            self._cdp("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        except Exception:
+            pass
+        self._refresh_viewport()
+        return True, f"Połączono z kartą: {self._tab_title or self._tab_url}"
+
+    def ensure_connected(self):
+        """Ensures we are attached to the latest TSO game tab (handles navigation from login -> /gra)."""
+        if not self.is_browser_running():
+            return False, "Okno gry w tle nie jest uruchomione. Kliknij 'Otwórz grę w tle'."
+
+        try:
+            best_tab = self._pick_game_tab()
+        except Exception as e:
+            return False, f"Błąd odczytu kart przeglądarki: {e}"
+
+        if not best_tab:
+            return False, "Brak otwartej karty gry."
+
+        # Reconnect if disconnected OR if user opened/switched to the actual /gra tab
+        if self._ws is None or best_tab.get("id") != self._target_id:
+            return self.connect()
+
+        self._tab_title = best_tab.get("title", self._tab_title)
+        self._tab_url = best_tab.get("url", self._tab_url)
+        self._refresh_viewport()
+        return True, "Połączono"
+
+    def _close_ws_unlocked(self):
+        if self._ws is not None:
+            try:
+                self._ws.close()
+            except Exception:
+                pass
+            self._ws = None
+
+    def close(self):
+        with self._lock:
+            self._close_ws_unlocked()
+
+    def _cdp(self, method, params=None):
+        """Sends a synchronous CDP command over WebSocket and returns its result dict."""
+        with self._lock:
+            if self._ws is None:
+                raise RuntimeError("CDP WebSocket nie jest połączony.")
+            self._msg_id += 1
+            call_id = self._msg_id
+            payload = {"id": call_id, "method": method}
+            if params:
+                payload["params"] = params
+
+            self._ws.send(json.dumps(payload))
+            while True:
+                raw = self._ws.recv(timeout=10.0)
+                data = json.loads(raw)
+                if data.get("id") == call_id:
+                    if "error" in data:
+                        raise RuntimeError(f"CDP {method} error: {data['error']}")
+                    return data.get("result", {})
+
+    def _browser_cdp(self, method, params=None):
+        """Executes a browser-level CDP command (e.g. Browser.setWindowBounds) on /json/version WS."""
+        info = self._http_json("/json/version", timeout=2.0)
+        bws_url = info.get("webSocketDebuggerUrl")
+        if not bws_url:
+            raise RuntimeError("Brak browser-level webSocketDebuggerUrl")
+        with ws_connect(bws_url, open_timeout=3.0, close_timeout=1.0) as bws:
+            payload = {"id": 1, "method": method}
+            if params:
+                payload["params"] = params
+            bws.send(json.dumps(payload))
+            while True:
+                data = json.loads(bws.recv(timeout=5.0))
+                if data.get("id") == 1:
+                    if "error" in data:
+                        raise RuntimeError(f"Browser CDP {method} error: {data['error']}")
+                    return data.get("result", {})
+
+    def _refresh_viewport(self):
+        try:
+            res = self._cdp(
+                "Runtime.evaluate",
+                {"expression": "JSON.stringify({w: window.innerWidth, h: window.innerHeight})", "returnByValue": True},
+            )
+            val = res.get("result", {}).get("value")
+            if val:
+                dims = json.loads(val)
+                w, h = int(dims.get("w", 0)), int(dims.get("h", 0))
+                if w >= 200 and h >= 200:
+                    self._viewport = (w, h)
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Window visibility control (off-screen hide — NEVER minimizes!)
+    # ------------------------------------------------------------------
+
+    def _find_chrome_hwnd(self):
+        """Finds the Win32 HWND of our dedicated Chrome window by tab title (best-effort)."""
+        try:
+            import win32gui
+        except Exception:
+            return None
+        title_needle = (self._tab_title or "").strip().lower()
+        matches = []
+
+        def cb(hwnd, _):
+            if not win32gui.IsWindowVisible(hwnd):
+                return
+            cls = win32gui.GetClassName(hwnd)
+            if cls != "Chrome_WidgetWin_1":
+                return
+            txt = (win32gui.GetWindowText(hwnd) or "").lower()
+            if not txt:
+                return
+            if title_needle and title_needle in txt:
+                matches.insert(0, hwnd)
+            elif "settlers" in txt:
+                matches.append(hwnd)
+
+        try:
+            win32gui.EnumWindows(cb, None)
+        except Exception:
+            return None
+        return matches[0] if matches else None
+
+    def set_window_hidden(self, hidden):
+        """
+        Places the dedicated Chrome window on the visible monitor (always reachable from taskbar!):
+        - hidden=True: sends it behind all other windows (HWND_BOTTOM) without minimizing (WebGL stays 100% active!).
+        - hidden=False: restores to normal state at (30, 20) and brings it to front.
+        Uses two-step CDP setWindowBounds so maximized/minimized states never throw CDP errors.
+        """
+        ok, msg = self.ensure_connected()
+        if not ok:
+            return False, msg
+
+        try:
+            win_info = self._browser_cdp("Browser.getWindowForTarget", {"targetId": self._target_id})
+            win_id = win_info["windowId"]
+
+            # Step 1: Always normalize first (CDP forbids setting left/top/width/height while maximized/minimized)
+            self._browser_cdp("Browser.setWindowBounds", {"windowId": win_id, "bounds": {"windowState": "normal"}})
+            # Step 2: Always keep bounds ON-SCREEN (30, 20) so clicking the taskbar icon ALWAYS shows the window!
+            self._browser_cdp(
+                "Browser.setWindowBounds",
+                {"windowId": win_id, "bounds": {"left": 30, "top": 20, "width": 1920, "height": 1080}},
+            )
+
+            if hidden:
+                # Push behind all other windows (HWND_BOTTOM) without minimizing or hiding off-screen!
+                hwnd = self._find_chrome_hwnd()
+                if hwnd:
+                    try:
+                        import win32con
+                        import win32gui
+                        win32gui.SetWindowPos(
+                            hwnd,
+                            win32con.HWND_BOTTOM,
+                            30, 20, 1920, 1080,
+                            win32con.SWP_NOACTIVATE | win32con.SWP_NOSIZE | win32con.SWP_NOMOVE,
+                        )
+                    except Exception:
+                        pass
+                self._hidden = True
+                return True, "Okno gry schowane pod innymi oknami (działa w tle; kliknięcie na pasku zadań zawsze je pokaże)."
+            else:
+                try:
+                    self._cdp("Page.bringToFront")
+                except Exception:
+                    pass
+                hwnd = self._find_chrome_hwnd()
+                if hwnd:
+                    try:
+                        import win32con
+                        import win32gui
+                        if win32gui.IsIconic(hwnd):
+                            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                        win32gui.SetWindowPos(
+                            hwnd,
+                            win32con.HWND_TOP,
+                            30, 20, 1920, 1080,
+                            win32con.SWP_SHOWWINDOW,
+                        )
+                        win32gui.SetForegroundWindow(hwnd)
+                    except Exception:
+                        pass
+                self._hidden = False
+                return True, "Okno gry przywrócone na wierzch ekranu."
+        except Exception as e:
+            return False, f"Nie udało się zmienić widoczności okna: {e}"
+
+    def open_pinky_store_page(self):
+        """Opens the Pinky Chrome Web Store page in a new tab of the dedicated window and brings it to front."""
+        if not self.is_browser_running():
+            ok, msg = self.launch_browser(url=self.default_url, hidden=False)
+            if not ok:
+                return False, msg
+
+        self.set_window_hidden(False)
+        try:
+            self._browser_cdp("Target.createTarget", {"url": PINKY_STORE_URL})
+            return True, "Otwarto stronę Pinky w Chrome Web Store. Kliknij 'Dodaj do Chrome', a potem 'Wyczyść cache i odśwież'."
+        except Exception as e:
+            return False, f"Nie udało się otworzyć strony Pinky: {e}"
+
+    def clear_cache_and_reload(self):
+        """Clears browser HTTP cache via CDP and hard-reloads the TSO tab so Pinky textures load."""
+        ok, msg = self.ensure_connected()
+        if not ok:
+            return False, msg
+        try:
+            self._cdp("Network.enable")
+            self._cdp("Network.clearBrowserCache")
+            self._cdp("Page.reload", {"ignoreCache": True})
+            return True, "Wyczyszczono cache i odświeżono kartę TSO — znajdki Pinky powinny być teraz różowe!"
+        except Exception as e:
+            return False, f"Nie udało się wyczyścić cache: {e}"
+
+    def get_status(self):
+        running = self.is_browser_running()
+        connected = False
+        if running:
+            try:
+                tab = self._pick_game_tab()
+                if tab:
+                    self._tab_title = tab.get("title", "")
+                    self._tab_url = tab.get("url", "")
+                    connected = True
+            except Exception:
+                pass
+        return {
+            "running": running,
+            "connected": connected,
+            "hidden": self._hidden,
+            "tab_title": self._tab_title if running else "",
+            "tab_url": self._tab_url if running else "",
+            "viewport": list(self._viewport),
+            "pinky_installed": self.is_pinky_installed(),
+        }
+
+    # ------------------------------------------------------------------
+    # BotEngine backend interface (100% background, zero physical mouse!)
+    # ------------------------------------------------------------------
+
+    def size(self):
+        return self._viewport
+
+    def screenshot_bgr(self, region=None):
+        # IMPORTANT: Do NOT pass CDP `clip` to Page.captureScreenshot — Chromium temporarily
+        # resizes the compositor viewport when `clip` is set, causing severe visible screen flickering!
+        # Capture the full viewport cleanly with optimizeForSpeed=True (lossless fast PNG) and crop in NumPy.
+        params = {"format": "png", "fromSurface": True, "optimizeForSpeed": True}
+
+        try:
+            res = self._cdp("Page.captureScreenshot", params)
+        except Exception:
+            # One transparent reconnect attempt if tab reloaded
+            ok, _ = self.connect()
+            if not ok:
+                raise
+            res = self._cdp("Page.captureScreenshot", params)
+
+        raw = base64.b64decode(res["data"])
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise RuntimeError("Nie udało się zdekodować zrzutu CDP.")
+
+        if region:
+            rx, ry, rw, rh = [int(v) for v in region]
+            ih, iw = img.shape[:2]
+            rx = max(0, min(rx, max(0, iw - 1)))
+            ry = max(0, min(ry, max(0, ih - 1)))
+            rw = max(1, min(rw, max(1, iw - rx)))
+            rh = max(1, min(rh, max(1, ih - ry)))
+            return img[ry:ry + rh, rx:rx + rw].copy()
+        return img
+
+    def move_to(self, x, y, duration=0.02):
+        self._cur_x = int(x)
+        self._cur_y = int(y)
+        self._cdp(
+            "Input.dispatchMouseEvent",
+            {"type": "mouseMoved", "x": self._cur_x, "y": self._cur_y, "button": "none", "buttons": 0},
+        )
+
+    def move_rel(self, dx, dy, duration=0.02):
+        self.move_to(self._cur_x + int(dx), self._cur_y + int(dy), duration=duration)
+
+    def mouse_down(self, x, y):
+        self._cur_x = int(x)
+        self._cur_y = int(y)
+        self._cdp(
+            "Input.dispatchMouseEvent",
+            {
+                "type": "mousePressed",
+                "x": self._cur_x,
+                "y": self._cur_y,
+                "button": "left",
+                "buttons": 1,
+                "clickCount": 1,
+            },
+        )
+
+    def mouse_up(self, x, y):
+        self._cur_x = int(x)
+        self._cur_y = int(y)
+        self._cdp(
+            "Input.dispatchMouseEvent",
+            {
+                "type": "mouseReleased",
+                "x": self._cur_x,
+                "y": self._cur_y,
+                "button": "left",
+                "buttons": 0,
+                "clickCount": 1,
+            },
+        )
+
+    def scroll(self, delta):
+        # CDP mouseWheel uses deltaY > 0 to scroll DOWN, opposite to pyautogui.scroll (negative = down)
+        self._cdp(
+            "Input.dispatchMouseEvent",
+            {
+                "type": "mouseWheel",
+                "x": self._cur_x,
+                "y": self._cur_y,
+                "deltaX": 0,
+                "deltaY": -int(delta),
+            },
+        )
+
+    def press_key(self, key_char, hold=0.08):
+        """Dispatches a keyboard event (e.g. '1'-'9') directly to the background Chrome tab via CDP."""
+        key_str = str(key_char)
+        vk = ord(key_str.upper()) if len(key_str) == 1 else 0
+        code = f"Digit{key_str}" if key_str.isdigit() else (f"Key{key_str.upper()}" if len(key_str) == 1 and key_str.isalpha() else key_str)
+
+        self._cdp(
+            "Input.dispatchKeyEvent",
+            {
+                "type": "rawKeyDown",
+                "key": key_str,
+                "code": code,
+                "windowsVirtualKeyCode": vk,
+                "nativeVirtualKeyCode": vk,
+            },
+        )
+        if len(key_str) == 1:
+            self._cdp(
+                "Input.dispatchKeyEvent",
+                {
+                    "type": "char",
+                    "text": key_str,
+                    "unmodifiedText": key_str,
+                    "key": key_str,
+                    "code": code,
+                    "windowsVirtualKeyCode": vk,
+                },
+            )
+        time.sleep(hold)
+        self._cdp(
+            "Input.dispatchKeyEvent",
+            {
+                "type": "keyUp",
+                "key": key_str,
+                "code": code,
+                "windowsVirtualKeyCode": vk,
+                "nativeVirtualKeyCode": vk,
+            },
+        )

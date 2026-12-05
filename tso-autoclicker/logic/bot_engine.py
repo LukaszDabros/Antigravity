@@ -6,12 +6,14 @@ import ctypes
 import json
 import cv2
 import numpy as np
+from logic.backends import DesktopBackend
 
 Point = namedtuple('Point', ['x', 'y'])
 
 class BotEngine:
-    def __init__(self, script_dir):
+    def __init__(self, script_dir, backend=None, log_dir=None):
         self.script_dir = script_dir
+        self.backend = backend or DesktopBackend()
         self.confidence = 0.85
         self.action_delay = 0.4
         self.stop_requested = False
@@ -39,7 +41,8 @@ class BotEngine:
         self.menu_roi = None # (x, y, w, h) bounding box of Star Menu scrollable grid
         self.park_pos = None # Neutral cursor position outside grid to prevent hover tooltips blocking scans
         self.star_menu_pin_pos = None # Star Menu's own pin position (to distinguish Star Menu X from specialist popup X)
-        self.log_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bot_execution.log")
+        base_log_dir = log_dir if log_dir else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.log_path = os.path.join(base_log_dir, "bot_execution.log")
 
         # TSO-style "FailSafe": corner of the screen
         pyautogui.FAILSAFE = True
@@ -47,6 +50,10 @@ class BotEngine:
         
         # DPI Awareness removed to align with Windows logical coordinates (fixing offset clicks)
         pass
+
+    def set_backend(self, backend):
+        """Switches between DesktopBackend (PyAutoGUI) and CDPBrowserBackend (Background Chrome)."""
+        self.backend = backend or DesktopBackend()
 
     def set_offsets(self, x, y):
         """Updates global calibration offsets from UI."""
@@ -104,12 +111,13 @@ class BotEngine:
         self.click_history = updated_history
 
     def check_failsafe(self):
-        """Checks if STOP was requested via UI or ESC key."""
+        """Checks if STOP was requested via UI or (in desktop mode) ESC key."""
         if self.stop_requested: return True
-        # ESC Key (0x1B) check via User32
-        if ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8000:
-            self.stop_requested = True
-            return True
+        # Global ESC killswitch only needed in desktop mode (when physical mouse is controlled)
+        if getattr(self.backend, "name", "desktop") == "desktop":
+            if ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8000:
+                self.stop_requested = True
+                return True
         return False
 
     def sleep_with_failsafe(self, duration):
@@ -169,7 +177,7 @@ class BotEngine:
         self.templates[needle_path] = tpl
         return tpl
 
-    def _verify_patch(self, patch_bgr, tpl, min_color_score=0.68, check_active_color=True, use_face_mask=False):
+    def _verify_patch(self, patch_bgr, tpl, min_color_score=0.68, check_active_color=True, use_face_mask=False, min_sat_ratio=0.42, min_val_ratio=0.62):
         """Verifies BGR correlation (optionally ignoring corner badges) and rejects greyed-out busy units."""
         if patch_bgr.shape[0] != tpl["h"] or patch_bgr.shape[1] != tpl["w"]:
             return False, 0.0
@@ -202,7 +210,7 @@ class BotEngine:
 
             sat_ratio = patch_sat / max(ref_sat, 1.0)
             val_ratio = patch_val / max(ref_val, 1.0)
-            if sat_ratio < 0.48 or val_ratio < 0.68:
+            if sat_ratio < min_sat_ratio or val_ratio < min_val_ratio:
                 return False, color_score
 
         return True, color_score
@@ -253,7 +261,9 @@ class BotEngine:
                 ok, color_score = self._verify_patch(
                     patch_bgr, tpl,
                     min_color_score=confidence,
-                    check_active_color=True
+                    check_active_color=True,
+                    min_sat_ratio=0.35,
+                    min_val_ratio=0.58,
                 )
                 if not ok:
                     return None, color_score
@@ -268,22 +278,22 @@ class BotEngine:
         x, y = int(x), int(y)
         
         # 1. Move to target
-        pyautogui.moveTo(x, y, duration=0.02)
+        self.backend.move_to(x, y, duration=0.02)
         
         # 2. Brief stabilization for WebGL hover/focus
         self.sleep_with_failsafe(drag_protection)
         
         # 3. Click with explicit coordinate lock
-        pyautogui.mouseDown(x=x, y=y)
+        self.backend.mouse_down(x, y)
         self.sleep_with_failsafe(0.03)
-        pyautogui.mouseUp(x=x, y=y)
+        self.backend.mouse_up(x, y)
         
         # 4. Optional small relief move
         if relief_move:
-            pyautogui.moveRel(20, 20, duration=0.02)
+            self.backend.move_rel(20, 20, duration=0.02)
 
     def find_image(self, image_name, timeout=1.0, confidence=0.80, on_status=None):
-        """Searches for an image on screen without clicking it. Returns Point or False."""
+        """Searches for an image without clicking it. Returns Point or False."""
         full_path = os.path.join(self.script_dir, image_name)
         if not os.path.exists(full_path):
             return False
@@ -291,7 +301,7 @@ class BotEngine:
         start_time = time.time()
         while True:
             if self.check_failsafe(): return False
-            haystack_img = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+            haystack_img = self.backend.screenshot_bgr()
             pos, score = self._opencv_locate(full_path, haystack_img, confidence=confidence)
             if pos and score >= confidence and pos.x >= self.ignore_left:
                 return pos
@@ -317,16 +327,20 @@ class BotEngine:
         check_active = (image_name == "wyslij_zielony.png" or image_name.endswith("_poszukiwania.png"))
         start_time = time.time()
         ready_seen_at = None
+        self._last_find_confirmed_ready = False
+        self._last_find_best_score = 0.0
 
         while time.time() - start_time < timeout:
             if self.check_failsafe(): return False
             
-            haystack_img = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+            haystack_img = self.backend.screenshot_bgr()
             haystack_gray = cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
             pos, score = self._opencv_locate(
                 full_path, haystack_img, confidence=confidence,
                 haystack_gray=haystack_gray, check_active_color=check_active
             )
+            if score is not None and score > self._last_find_best_score:
+                self._last_find_best_score = float(score)
             
             if pos and score >= confidence:
                 if pos.x < self.ignore_left:
@@ -341,16 +355,17 @@ class BotEngine:
                 self.stable_click(final_x, final_y, on_status=on_status)
                 return pos
             
-            # Smart early-exit: if the submenu already rendered (ready_indicator visible) for >=0.20s
-            # and the target skill button is still absent/greyed-out, fail immediately instead of waiting!
+            # Smart early-exit: wait 0.50s after ready_indicator (krotkie_poszukiwania.png) is visible
+            # so submenu animations fully settle before confirming the target skill is absent/locked.
             if ready_path:
                 r_pos, r_score = self._opencv_locate(
-                    ready_path, haystack_img, confidence=0.75, haystack_gray=haystack_gray
+                    ready_path, haystack_img, confidence=0.72, haystack_gray=haystack_gray
                 )
-                if r_pos and r_score >= 0.75:
+                if r_pos and r_score >= 0.72:
                     if ready_seen_at is None:
                         ready_seen_at = time.time()
-                    elif time.time() - ready_seen_at >= 0.20:
+                    elif time.time() - ready_seen_at >= 0.50:
+                        self._last_find_confirmed_ready = True
                         return False
             
             if on_status and score is not None:
@@ -362,7 +377,7 @@ class BotEngine:
 
     def _compute_scroll_pos(self, ekipa_pos, pin_pos, star_pos):
         """Calculates a point reliably inside the Star Menu scrollable grid."""
-        screen_w, screen_h = pyautogui.size()
+        screen_w, screen_h = self.backend.size()
         if ekipa_pos and pin_pos:
             scroll_x = (ekipa_pos.x + pin_pos.x) // 2
             if ekipa_pos.y - pin_pos.y > 150:
@@ -389,7 +404,7 @@ class BotEngine:
 
     def _compute_menu_roi(self, ekipa_pos, pin_pos, star_pos):
         """Calculates a tight, accurate (x, y, w, h) ROI wrapping the 9x4 Star Menu specialist grid."""
-        screen_w, screen_h = pyautogui.size()
+        screen_w, screen_h = self.backend.size()
         if not ekipa_pos:
             return None, Point(min(screen_w - 50, max(50, screen_w // 2)), 100)
 
@@ -422,12 +437,12 @@ class BotEngine:
         return roi, Point(park_x, park_y)
 
     def _grab_menu_bgr(self):
-        """Captures the Star Menu ROI (or full screen fallback) and returns (bgr_img, offset_x, offset_y)."""
+        """Captures the Star Menu ROI (or full viewport fallback) and returns (bgr_img, offset_x, offset_y)."""
         if self.menu_roi:
             rx, ry, rw, rh = self.menu_roi
-            img = cv2.cvtColor(np.array(pyautogui.screenshot(region=(rx, ry, rw, rh))), cv2.COLOR_RGB2BGR)
+            img = self.backend.screenshot_bgr(region=(rx, ry, rw, rh))
             return img, rx, ry
-        img = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+        img = self.backend.screenshot_bgr()
         return img, 0, 0
 
     def _roi_changed(self, gray_before, gray_after, threshold=1.0):
@@ -441,14 +456,14 @@ class BotEngine:
     def _park_cursor(self):
         """Moves cursor to a neutral spot outside the Star Menu grid so hover tooltips don't cover icons."""
         if self.park_pos:
-            pyautogui.moveTo(self.park_pos.x, self.park_pos.y, duration=0.02)
+            self.backend.move_to(self.park_pos.x, self.park_pos.y, duration=0.02)
 
     def scroll_menu(self, scroll_pos):
         if not scroll_pos: return
-        pyautogui.moveTo(scroll_pos.x, scroll_pos.y, duration=0.05)
+        self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.05)
         for _ in range(4):
             if self.check_failsafe(): break
-            pyautogui.scroll(-400)
+            self.backend.scroll(-400)
             self.sleep_with_failsafe(0.015)
         self._park_cursor()
         self.sleep_with_failsafe(0.08)
@@ -456,7 +471,7 @@ class BotEngine:
     def _scroll_to_edge(self, scroll_pos, direction_sign, max_batches=15):
         """Adaptively scrolls to the very top (+1) or very bottom (-1) and resets live page state."""
         if not scroll_pos: return
-        pyautogui.moveTo(scroll_pos.x, scroll_pos.y, duration=0.05)
+        self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.05)
         self.sleep_with_failsafe(0.04)
 
         prev_bgr, _, _ = self._grab_menu_bgr()
@@ -467,7 +482,7 @@ class BotEngine:
             if self.check_failsafe(): break
             for _ in range(4):
                 if self.check_failsafe(): break
-                pyautogui.scroll(500 * direction_sign)
+                self.backend.scroll(500 * direction_sign)
                 self.sleep_with_failsafe(0.015)
             self.sleep_with_failsafe(0.06)
 
@@ -526,10 +541,10 @@ class BotEngine:
         roi_bgr, ox, oy = self._grab_menu_bgr()
         roi_gray = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
         
-        # Pre-filter (0.58) catches unstarred & subpixel-shifted WebGL icons;
-        # masked BGR face verification (0.72) + active saturation/brightness prevents false background matches.
-        gray_min_conf = 0.58
-        color_min_conf = 0.72
+        # Pre-filter (0.55) + masked BGR face verification (0.68) catches pale/unstarred explorers reliably
+        # while staying well above max cross-explorer confusion (0.514) and rejecting greyed-out busy units.
+        gray_min_conf = 0.55
+        color_min_conf = 0.68
         best_match = {"score": 0.0, "file": ""}
         raw_candidates = []
         
@@ -642,9 +657,9 @@ class BotEngine:
 
     def _find_specialist_popup_x(self):
         """Returns the (x, y) of an open specialist popup's X close button, or None if no popup is open."""
-        screen_w, screen_h = pyautogui.size()
+        screen_w, screen_h = self.backend.size()
         cap_h = int(screen_h * 0.68)
-        haystack = cv2.cvtColor(np.array(pyautogui.screenshot(region=(0, 0, screen_w, cap_h))), cv2.COLOR_RGB2BGR)
+        haystack = self.backend.screenshot_bgr(region=(0, 0, screen_w, cap_h))
         ui_x_path = os.path.join(self.script_dir, self.UI_X)
         matches = self._opencv_locate_all(ui_x_path, haystack, confidence=0.58)
         popup_xs = [pt for pt in matches if not self._is_star_menu_x(pt[0], pt[1]) and pt[1] < screen_h * 0.65]
@@ -674,8 +689,8 @@ class BotEngine:
             self.stable_click(target_x + self.offset_x, target_y + self.offset_y, drag_protection=0.02, on_status=on_status)
         else:
             # Fallback for idx == 0 when star_menu_pin_pos wasn't known
-            screen_w, screen_h = pyautogui.size()
-            haystack = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+            screen_w, screen_h = self.backend.size()
+            haystack = self.backend.screenshot_bgr()
             ui_x_path = os.path.join(self.script_dir, self.UI_X)
             matches = self._opencv_locate_all(ui_x_path, haystack, confidence=0.53)
             required_matches = 1 if idx > 0 else 2
@@ -705,6 +720,7 @@ class BotEngine:
         task_steps = explorer_tasks.get(plik_found, [])
         success = True
         failed_step_idx = None
+        confirmed_missing_skill = False
 
         for idx, step in enumerate(task_steps):
             if self.check_failsafe():
@@ -713,27 +729,40 @@ class BotEngine:
             ready_ind = None
             if idx == 1 and step.endswith("_poszukiwania.png") and step != "krotkie_poszukiwania.png":
                 ready_ind = "krotkie_poszukiwania.png"
-                current_timeout = 2.0
+                current_timeout = 2.4
             elif idx == 0:
                 current_timeout = 2.8
             else:
-                current_timeout = 1.6
+                current_timeout = 1.8
 
-            if not self.find_and_click(step, timeout=current_timeout, confidence=0.75, ready_indicator=ready_ind, on_status=on_status):
+            step_conf = 0.75 if idx == 0 else 0.72
+            if not self.find_and_click(step, timeout=current_timeout, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status):
                 if on_status: on_status(f"Brak {step} dla {plik_found}. Szybkie zamykanie okna...")
-                self._log(f"FAIL step[{idx}]={step} for {plik_found} at ({pos.x},{pos.y}) scroll_idx={self.scroll_step_idx}")
+                best_sc = getattr(self, "_last_find_best_score", 0.0)
+                conf_ready = getattr(self, "_last_find_confirmed_ready", False)
+                self._log(
+                    f"FAIL step[{idx}]={step} (best={best_sc:.2f}, submenu_ready={conf_ready}) "
+                    f"for {plik_found} at ({pos.x},{pos.y}) scroll_idx={self.scroll_step_idx}"
+                )
                 self._close_specialist_window(idx, on_status=on_status)
                 success = False
                 failed_step_idx = idx
+                # Only permanently blacklist if submenu genuinely loaded without this skill (not transient click lag!)
+                confirmed_missing_skill = (idx > 0 and (conf_ready or ready_ind is None))
                 break
+
+            # Park cursor immediately after clicking step 0 (szukanie_skarbu.png) so hover glow/tooltips
+            # NEVER cover or alter the submenu buttons (e.g. artefaktu_poszukiwania.png)!
+            if idx == 0:
+                self._park_cursor()
+                self.sleep_with_failsafe(0.08)
 
         # Mark this grid slot as handled on the current 4x9 view so it's never double-clicked
         self.blacklisted_coords.append((pos.x, pos.y))
 
         if not success:
-            # Permanently blacklist across passes when confirmed skill is missing (idx > 0),
-            # including its 1-scroll-step shifted position so adjacent overlap rows aren't re-opened on pass 2+!
-            if failed_step_idx is not None and failed_step_idx > 0:
+            # Permanently blacklist across passes ONLY when confirmed skill is missing in the rendered submenu!
+            if confirmed_missing_skill and failed_step_idx is not None and failed_step_idx > 0:
                 self.pass_blacklist.append((self.scroll_step_idx, pos.x, pos.y))
                 shifted_y = pos.y + (self.scroll_step_y if bot_type == "geologist" else -self.scroll_step_y)
                 self.pass_blacklist.append((self.scroll_step_idx + 1, pos.x, shifted_y))
@@ -746,30 +775,34 @@ class BotEngine:
         return True
 
     def _adaptive_step_scroll(self, scroll_pos, bot_type="explorer"):
-        """Scrolls gently (~2 rows = 140px) using 120-unit notches so no row in a 4x9 Star Menu is skipped."""
+        """Scrolls gently (~2 rows = 140px) using 2x120-unit notches with minimal screenshot overhead."""
         direction_sign = 1 if bot_type == "geologist" else -1
         before_bgr, _, _ = self._grab_menu_bgr()
         before_gray = cv2.cvtColor(before_bgr, cv2.COLOR_BGR2GRAY)
 
-        pyautogui.moveTo(scroll_pos.x, scroll_pos.y, duration=0.03)
-        moved = False
-        for attempt in range(4):
+        self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.03)
+        # Send 2 gentle standard notches (exact 2-row 140px step measured in TSO) then check once
+        for _ in range(2):
             if self.check_failsafe(): break
-            delta = (120 if attempt < 2 else 240) * direction_sign
-            pyautogui.scroll(delta)
-            self.sleep_with_failsafe(0.04)
-
-            curr_bgr, _, _ = self._grab_menu_bgr()
-            curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
-            if self._roi_changed(before_gray, curr_gray):
-                moved = True
-                if attempt == 0 and not self.check_failsafe():
-                    pyautogui.scroll(120 * direction_sign)
-                    self.sleep_with_failsafe(0.03)
-                break
+            self.backend.scroll(120 * direction_sign)
+            self.sleep_with_failsafe(0.03)
 
         self._park_cursor()
-        self.sleep_with_failsafe(0.10)
+        self.sleep_with_failsafe(0.09)
+
+        curr_bgr, _, _ = self._grab_menu_bgr()
+        curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
+        moved = self._roi_changed(before_gray, curr_gray)
+
+        # Fallback if WebGL ignored the first gentle batch (not yet at end)
+        if not moved and not self.check_failsafe():
+            self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.02)
+            self.backend.scroll(240 * direction_sign)
+            self._park_cursor()
+            self.sleep_with_failsafe(0.10)
+            curr_bgr, _, _ = self._grab_menu_bgr()
+            curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
+            moved = self._roi_changed(before_gray, curr_gray)
 
         if moved:
             if bot_type == "geologist":
@@ -808,11 +841,19 @@ class BotEngine:
         self.park_pos = None
         self.star_menu_pin_pos = None
 
+        mode_name = getattr(self.backend, "name", "desktop")
         try:
             with open(self.log_path, "w", encoding="utf-8") as f:
-                f.write(f"=== BOT SESSION START: {time.strftime('%Y-%m-%d %H:%M:%S')} | lag={self.lag_buffer}s | turbo={self.turbo_mode} ===\n")
+                f.write(f"=== BOT SESSION START: {time.strftime('%Y-%m-%d %H:%M:%S')} | mode={mode_name} | lag={self.lag_buffer}s | turbo={self.turbo_mode} ===\n")
         except Exception:
             pass
+
+        if mode_name == "cdp":
+            ok, conn_msg = self.backend.ensure_connected()
+            if not ok:
+                self._log(f"ERROR CDP: {conn_msg}")
+                return conn_msg
+            self._log(f"CDP attached: viewport={self.backend.size()}, url={getattr(self.backend, '_tab_url', '')}")
         
         if on_status: on_status("Bot startuje...")
         if self.check_failsafe(): return "Zatrzymano (ESC)"
@@ -938,10 +979,209 @@ class BotEngine:
                 continue
             break
             
-        pyautogui.moveTo(100, 100, duration=0.3)
+        if getattr(self.backend, "name", "desktop") == "desktop":
+            self.backend.move_to(100, 100, duration=0.3)
+        else:
+            self._park_cursor()
         unit_name = "geologów" if bot_type == "geologist" else "odkrywców"
         self._log(f"=== BOT SESSION END: Wysłano {count} {unit_name} ===")
         return f"Wysłano {count} {unit_name}."
+
+    # ==================================================================
+    # ZNAJDKI (PINKY CLICKER — MAGENTA COLLECTIBLES GATHERING)
+    # ==================================================================
+
+    @staticmethod
+    def detect_pinky_collectibles(img_bgr, tolerance=30, target_bgr=(255, 0, 255), min_area=2, dedup_radius=18):
+        """Finds magenta (#FF00FF) collectible centroids in a BGR screenshot (Pinky Clicker algorithm)."""
+        tol = int(tolerance)
+        lower = np.array([max(0, c - tol) for c in target_bgr], dtype=np.uint8)
+        upper = np.array([min(255, c + tol) for c in target_bgr], dtype=np.uint8)
+        mask = cv2.inRange(img_bgr, lower, upper)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        # Sort larger contours first so centroids of main blobs win deduplication
+        contours = sorted(contours, key=cv2.contourArea, reverse=True)
+        points = []
+        for cnt in contours:
+            if cv2.contourArea(cnt) > min_area:
+                m = cv2.moments(cnt)
+                if m["m00"] != 0:
+                    cx = int(m["m10"] / m["m00"])
+                    cy = int(m["m01"] / m["m00"])
+                    if not any(abs(cx - px) < dedup_radius and abs(cy - py) < dedup_radius for px, py in points):
+                        points.append((cx, cy))
+        # Sort top-to-bottom, left-to-right for clean sweep
+        points.sort(key=lambda pt: (pt[1] // 40, pt[0]))
+        return points
+
+    def _close_any_obstructing_window(self, on_status=None):
+        """Closes any open popup/building window (ikona_x_zamknij.png) so collectibles aren't covered."""
+        pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.78)
+        if pos:
+            if on_status: on_status(f"Zamykam okno zasłaniające mapę ({pos.x}, {pos.y})...")
+            self.stable_click(pos.x + self.offset_x, pos.y + self.offset_y, drag_protection=0.03)
+            self.sleep_with_failsafe(0.35)
+            return True
+        return False
+
+    def test_scan_collectibles(self, tolerance=30):
+        """One-shot read-only scan of the current game view returning the count & coords of detected collectibles."""
+        mode_name = getattr(self.backend, "name", "desktop")
+        if mode_name == "cdp":
+            ok, err = self.backend.ensure_connected()
+            if not ok:
+                return {"ok": False, "count": 0, "message": err}
+        try:
+            img_bgr = self.backend.screenshot_bgr()
+            pts = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
+            return {
+                "ok": True,
+                "count": len(pts),
+                "points": pts[:30],
+                "message": f"Wykryto {len(pts)} znajdziek w bieżącym widoku (tolerancja ±{int(tolerance)})."
+            }
+        except Exception as e:
+            return {"ok": False, "count": 0, "message": f"Błąd skanowania: {e}"}
+
+    def _handle_collectible_view(self, sector_key=None, tolerance=30, action_delay=0.45, on_status=None, on_progress=None, total_counter=None):
+        """Switches to a sector (if given), closes obstructing popups, and clicks all detected collectibles."""
+        if self.check_failsafe():
+            return 0
+
+        if sector_key is not None:
+            if on_status: on_status(f"Sektor {sector_key}: przełączam widok...")
+            vw, vh = self.backend.size()
+            # Focus game canvas safely near upper-middle area (matching pinky_clicker.py)
+            self.stable_click(vw // 2, min(200, max(80, vh // 5)), drag_protection=0.02)
+            self.sleep_with_failsafe(0.08)
+            self.backend.press_key(str(sector_key), hold=0.08)
+            self.sleep_with_failsafe(0.55)
+
+        if self.check_failsafe():
+            return 0
+
+        self._close_any_obstructing_window(on_status=on_status)
+
+        img_bgr = self.backend.screenshot_bgr()
+        vw, vh = img_bgr.shape[1], img_bgr.shape[0]
+        raw_points = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
+
+        # Avoid top/bottom HUD edges (25px margin) to prevent accidental HUD misclicks
+        points = [
+            (px, py) for (px, py) in raw_points
+            if 20 <= px < vw - 20 and 25 <= py < vh - 25 and px >= self.ignore_left
+        ]
+
+        label = f"Sektor {sector_key}" if sector_key is not None else "Bieżący widok"
+        if not points:
+            if on_status: on_status(f"{label}: brak znajdziek.")
+            return 0
+
+        self._log(f"COLLECTIBLES {label}: found {len(points)} targets")
+        clicked = 0
+        for idx, (px, py) in enumerate(points):
+            if self.stop_requested or self.check_failsafe():
+                break
+            self._close_any_obstructing_window(on_status=on_status)
+            if on_status: on_status(f"{label}: zbieram znajdkę {idx + 1}/{len(points)} ({px}, {py})")
+            self.stable_click(px + self.offset_x, py + self.offset_y, drag_protection=0.04)
+            clicked += 1
+            if total_counter is not None:
+                total_counter[0] += 1
+                if on_progress:
+                    on_progress(total_counter[0])
+            self.sleep_with_failsafe(action_delay)
+
+        return clicked
+
+    def run_collectibles(self, config, on_progress=None, on_status=None):
+        """Runs Pinky Clicker collectible gathering across selected sectors (1-9) or current view."""
+        self.stop_requested = False
+        mode_name = getattr(self.backend, "name", "desktop")
+
+        tolerance = int(config.get("tolerance", 30))
+        scope = config.get("scope", "sectors") # "sectors" or "current"
+        sectors = config.get("sectors") or list("123456789")
+        loops_mode = config.get("loops", "auto") # "auto" (until 0 found), "0" (infinite), or positive int
+        action_delay = 0.20 if self.turbo_mode else max(0.25, float(self.lag_buffer))
+
+        try:
+            with open(self.log_path, "w", encoding="utf-8") as f:
+                f.write(
+                    f"=== COLLECTIBLES SESSION START: {time.strftime('%Y-%m-%d %H:%M:%S')} "
+                    f"| mode={mode_name} | scope={scope} | tol={tolerance} | delay={action_delay:.2f}s ===\n"
+                )
+        except Exception:
+            pass
+
+        if mode_name == "cdp":
+            ok, conn_msg = self.backend.ensure_connected()
+            if not ok:
+                self._log(f"ERROR CDP: {conn_msg}")
+                return conn_msg
+
+        if on_status: on_status("Rozpoczynam zbieranie znajdziek...")
+        if self.check_failsafe(): return "Zatrzymano (ESC)"
+
+        total = [0]
+
+        if scope == "current":
+            self._handle_collectible_view(
+                sector_key=None,
+                tolerance=tolerance,
+                action_delay=action_delay,
+                on_status=on_status,
+                on_progress=on_progress,
+                total_counter=total,
+            )
+            self._log(f"=== COLLECTIBLES END (current view): Zebrano {total[0]} ===")
+            return f"Zebrano {total[0]} znajdziek (bieżący widok)."
+
+        # Multi-sector loop (1-9)
+        max_loops = None
+        auto_stop = False
+        if str(loops_mode) == "auto":
+            auto_stop = True
+        else:
+            try:
+                parsed = int(loops_mode)
+                max_loops = parsed if parsed > 0 else None
+            except ValueError:
+                auto_stop = True
+
+        loop_num = 0
+        while not self.stop_requested and not self.check_failsafe():
+            loop_num += 1
+            if on_status: on_status(f"Okrążenie wyspy #{loop_num} (sektory: {''.join(str(s) for s in sectors)})...")
+            found_in_loop = 0
+
+            for sec in sectors:
+                if self.stop_requested or self.check_failsafe():
+                    break
+                found_in_loop += self._handle_collectible_view(
+                    sector_key=str(sec),
+                    tolerance=tolerance,
+                    action_delay=action_delay,
+                    on_status=on_status,
+                    on_progress=on_progress,
+                    total_counter=total,
+                )
+
+            self._log(f"COLLECTIBLES loop #{loop_num}: gathered={found_in_loop}, total={total[0]}")
+
+            if self.stop_requested or self.check_failsafe():
+                break
+            if auto_stop and found_in_loop == 0:
+                break
+            if max_loops is not None and loop_num >= max_loops:
+                break
+
+            if on_status: on_status(f"Koniec okrążenia #{loop_num} (zebrano {found_in_loop}). Krótka przerwa...")
+            self.sleep_with_failsafe(1.5)
+
+        self._log(f"=== COLLECTIBLES SESSION END: Zebrano {total[0]} znajdziek ===")
+        return f"Zebrano {total[0]} znajdziek ({loop_num} okr.)."
 
     def stop(self):
         self.stop_requested = True

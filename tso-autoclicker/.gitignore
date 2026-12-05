@@ -16,3 +16,11 @@ debug_x.py
 test_close_x.py
 scratch/
 
+# Ignoruj dedykowany profil przeglądarki CDP (zawiera sesję logowania)
+.tso_chrome_profile/
+
+# Ignoruj artefakty budowania PyInstaller (.exe)
+build/
+dist/
+*.spec
+

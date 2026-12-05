@@ -1,10 +1,14 @@
 let allExplorers = [];
 let allGeologists = [];
-let activeTab = 'explorer'; // 'explorer' or 'geologist'
+let activeTab = 'explorer'; // 'explorer', 'geologist', or 'collectibles'
+let runMode = 'desktop'; // 'desktop' or 'cdp'
+let bgHidden = false;
+let bgPollTimer = null;
 
 // Local State
 let selectedExplorers = new Set();
 let selectedGeologists = new Set();
+let selectedSectors = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
 let individualTasks = {}; // name -> taskKey
 
 // DOM Elements
@@ -19,6 +23,27 @@ const valLag = document.getElementById('valLag');
 const valLagBadge = document.getElementById('valLagBadge');
 const lagHint = document.getElementById('lagHint');
 const calibContent = document.getElementById('calibContent');
+const modeDesktop = document.getElementById('modeDesktop');
+const modeCdp = document.getElementById('modeCdp');
+const bgBrowserControls = document.getElementById('bgBrowserControls');
+const bgStatusPill = document.getElementById('bgStatusPill');
+const btnLaunchBg = document.getElementById('btnLaunchBg');
+const btnToggleBg = document.getElementById('btnToggleBg');
+const shortcutHint = document.getElementById('shortcutHint');
+const bulkActionsBar = document.getElementById('bulkActionsBar');
+const collectiblesPanel = document.getElementById('collectiblesPanel');
+const collectScope = document.getElementById('collectScope');
+const sectorsConfig = document.getElementById('sectorsConfig');
+const sectorChips = document.getElementById('sectorChips');
+const collectLoops = document.getElementById('collectLoops');
+const collectTolerance = document.getElementById('collectTolerance');
+const valTolerance = document.getElementById('valTolerance');
+const btnTestScan = document.getElementById('btnTestScan');
+const testScanResult = document.getElementById('testScanResult');
+const pinkyExtRow = document.getElementById('pinkyExtRow');
+const pinkyExtStatus = document.getElementById('pinkyExtStatus');
+const btnInstallPinky = document.getElementById('btnInstallPinky');
+const btnClearCacheReload = document.getElementById('btnClearCacheReload');
 
 // Task Definitions
 const EXPLORER_TASKS = [
@@ -72,19 +97,198 @@ async function init() {
     syncLagDisplay();
     await eel.update_lag_buffer(parseFloat(storedLag))();
 
+    const storedMode = localStorage.getItem('run_mode') || 'desktop';
+    await setRunMode(storedMode);
+
+    // Load saved Collectibles settings
+    collectScope.value = localStorage.getItem('collect_scope') || 'sectors';
+    collectLoops.value = localStorage.getItem('collect_loops') || 'auto';
+    collectTolerance.value = localStorage.getItem('collect_tolerance') || '30';
+    valTolerance.innerText = collectTolerance.value;
+    sectorsConfig.classList.toggle('hidden', collectScope.value !== 'sectors');
+    renderSectorChips();
+
     switchTab('explorer');
 }
+
+function renderSectorChips() {
+    sectorChips.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(sec => `
+        <button type="button" class="sector-chip ${selectedSectors.has(sec) ? 'active' : ''}" onclick="toggleSector('${sec}')">${sec}</button>
+    `).join('');
+}
+
+function toggleSector(sec) {
+    if (selectedSectors.has(sec)) selectedSectors.delete(sec);
+    else selectedSectors.add(sec);
+    renderSectorChips();
+}
+
+document.getElementById('btnToggleAllSectors').onclick = () => {
+    const all = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    if (all.every(s => selectedSectors.has(s))) selectedSectors.clear();
+    else all.forEach(s => selectedSectors.add(s));
+    renderSectorChips();
+};
+
+collectScope.onchange = () => {
+    localStorage.setItem('collect_scope', collectScope.value);
+    sectorsConfig.classList.toggle('hidden', collectScope.value !== 'sectors');
+};
+
+collectLoops.onchange = () => {
+    localStorage.setItem('collect_loops', collectLoops.value);
+};
+
+collectTolerance.oninput = () => {
+    valTolerance.innerText = collectTolerance.value;
+    localStorage.setItem('collect_tolerance', collectTolerance.value);
+};
+
+btnTestScan.onclick = async () => {
+    btnTestScan.disabled = true;
+    testScanResult.innerText = 'Skanowanie...';
+    try {
+        const res = await eel.test_scan_collectibles(parseInt(collectTolerance.value, 10), runMode)();
+        testScanResult.innerText = res.message;
+        statusLine.innerText = res.message;
+    } catch (e) {
+        testScanResult.innerText = 'Błąd testu skanowania.';
+    }
+    btnTestScan.disabled = false;
+};
+
+async function setRunMode(mode) {
+    runMode = (mode === 'cdp') ? 'cdp' : 'desktop';
+    localStorage.setItem('run_mode', runMode);
+    modeDesktop.classList.toggle('active', runMode === 'desktop');
+    modeCdp.classList.toggle('active', runMode === 'cdp');
+    bgBrowserControls.classList.toggle('hidden', runMode !== 'cdp');
+    if (pinkyExtRow) pinkyExtRow.classList.toggle('hidden', runMode !== 'cdp');
+
+    if (runMode === 'cdp') {
+        shortcutHint.innerHTML = 'Tryb w tle aktywny — <strong>Twoja myszka pozostaje wolna!</strong> Zatrzymaj przyciskiem STOP.';
+        refreshBgStatus();
+        if (!bgPollTimer) {
+            bgPollTimer = setInterval(() => {
+                if (runMode === 'cdp') refreshBgStatus();
+            }, 3000);
+        }
+    } else {
+        shortcutHint.innerHTML = 'Awaryjne zatrzymanie: klawisz <strong>ESC</strong> lub róg ekranu';
+    }
+    await eel.set_run_mode(runMode)();
+}
+
+function updateBgStatusUI(st) {
+    if (pinkyExtStatus) {
+        if (st && st.pinky_installed) {
+            pinkyExtStatus.classList.add('connected');
+            pinkyExtStatus.innerText = '🟢 Pinky zainstalowany w profilu tła';
+        } else {
+            pinkyExtStatus.classList.remove('connected');
+            pinkyExtStatus.innerText = '🟡 Brak Pinky w profilu tła';
+        }
+    }
+    if (!st || !st.running) {
+        bgStatusPill.classList.remove('connected');
+        bgStatusPill.innerText = '⚪ Okno gry nieotwarte';
+        btnToggleBg.disabled = true;
+        btnLaunchBg.innerText = '🌐 Otwórz grę';
+        bgHidden = false;
+        btnToggleBg.innerText = '🙈 Schowaj w tle';
+        return;
+    }
+    bgHidden = !!st.hidden;
+    bgStatusPill.classList.add('connected');
+    const stateLabel = bgHidden ? 'w tle (schowana)' : 'widoczna';
+    const isGame = (st.tab_url || '').toLowerCase().includes('thesettlersonline');
+    bgStatusPill.innerText = isGame
+        ? `🟢 TSO gotowe (${stateLabel})`
+        : `🟡 Przeglądarka otwarta (${stateLabel})`;
+    btnLaunchBg.innerText = '🔄 Połącz ponownie';
+    btnToggleBg.disabled = false;
+    btnToggleBg.innerText = bgHidden ? '👁️ Pokaż okno' : '🙈 Schowaj w tle';
+}
+
+async function refreshBgStatus() {
+    try {
+        const st = await eel.get_background_status()();
+        updateBgStatusUI(st);
+    } catch (e) {
+        // ignore transient poll errors
+    }
+}
+
+modeDesktop.onclick = () => setRunMode('desktop');
+modeCdp.onclick = () => setRunMode('cdp');
+
+btnLaunchBg.onclick = async () => {
+    btnLaunchBg.disabled = true;
+    statusLine.innerText = 'Uruchamianie dedykowanego okna Chrome dla TSO...';
+    try {
+        const res = await eel.launch_background_browser(false)();
+        updateBgStatusUI(res.status);
+        statusLine.innerText = res.message;
+    } catch (e) {
+        statusLine.innerText = 'Błąd uruchamiania okna w tle.';
+    }
+    btnLaunchBg.disabled = false;
+};
+
+btnToggleBg.onclick = async () => {
+    btnToggleBg.disabled = true;
+    try {
+        const res = await eel.toggle_background_window(!bgHidden)();
+        updateBgStatusUI(res.status);
+        statusLine.innerText = res.message;
+    } catch (e) {
+        statusLine.innerText = 'Nie udało się przełączyć widoczności okna.';
+    }
+    btnToggleBg.disabled = false;
+};
+
+btnInstallPinky.onclick = async () => {
+    btnInstallPinky.disabled = true;
+    statusLine.innerText = 'Otwieram stronę Pinky w Chrome Web Store...';
+    try {
+        const res = await eel.open_pinky_installer()();
+        updateBgStatusUI(res.status);
+        statusLine.innerText = res.message;
+    } catch (e) {
+        statusLine.innerText = 'Błąd otwierania instalatora Pinky.';
+    }
+    btnInstallPinky.disabled = false;
+};
+
+btnClearCacheReload.onclick = async () => {
+    btnClearCacheReload.disabled = true;
+    statusLine.innerText = 'Czyszczenie cache i odświeżanie gry...';
+    try {
+        const res = await eel.clear_bg_cache_and_reload()();
+        updateBgStatusUI(res.status);
+        statusLine.innerText = res.message;
+    } catch (e) {
+        statusLine.innerText = 'Błąd czyszczenia cache.';
+    }
+    btnClearCacheReload.disabled = false;
+};
 
 function switchTab(tab) {
     activeTab = tab;
     document.getElementById('tabExplorer').classList.toggle('active', tab === 'explorer');
     document.getElementById('tabGeologist').classList.toggle('active', tab === 'geologist');
+    document.getElementById('tabCollectibles').classList.toggle('active', tab === 'collectibles');
     
-    // Update bulk select options
-    const tasks = tab === 'explorer' ? EXPLORER_TASKS : GEOLOGIST_TASKS;
-    bulkTaskSelect.innerHTML = tasks.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
-    
-    renderGrid();
+    const isCollectibles = (tab === 'collectibles');
+    bulkActionsBar.classList.toggle('hidden', isCollectibles);
+    unitGrid.classList.toggle('hidden', isCollectibles);
+    collectiblesPanel.classList.toggle('hidden', !isCollectibles);
+
+    if (!isCollectibles) {
+        const tasks = tab === 'explorer' ? EXPLORER_TASKS : GEOLOGIST_TASKS;
+        bulkTaskSelect.innerHTML = tasks.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        renderGrid();
+    }
 }
 
 function renderGrid() {
@@ -152,6 +356,7 @@ bulkTaskSelect.onchange = () => {
 // TAB SWITCHING
 document.getElementById('tabExplorer').onclick = () => switchTab('explorer');
 document.getElementById('tabGeologist').onclick = () => switchTab('geologist');
+document.getElementById('tabCollectibles').onclick = () => switchTab('collectibles');
 
 // SETTINGS MODAL
 let currentSettingsUnit = null;
@@ -183,31 +388,52 @@ document.getElementById('cancelTask').onclick = () => {
 
 // BOT CONTROL
 btnStart.onclick = async () => {
-    const set = activeTab === 'explorer' ? selectedExplorers : selectedGeologists;
-    const list = activeTab === 'explorer' ? allExplorers : allGeologists;
-    const activeUnits = list.filter(u => set.has(u.name));
-    
-    if (activeUnits.length === 0) {
-        const typePlural = activeTab === 'explorer' ? 'odkrywcy' : 'geologa';
-        alert(`Wybierz przynajmniej jednego ${typePlural}!`);
-        return;
-    }
-
     const lagVal = parseFloat(lagBuffer.value);
     const turboVal = chkTurbo.checked;
+    let config;
 
-    const config = {
-        type: activeTab,
-        selectedUnits: activeUnits.map(u => u.name),
-        globalTask: bulkTaskSelect.value,
-        individualTasks: activeUnits.map(u => ({name: u.name, task: individualTasks[u.name] || bulkTaskSelect.value})),
-        lagBuffer: lagVal,
-        turboMode: turboVal
-    };
+    if (activeTab === 'collectibles') {
+        const scope = collectScope.value;
+        const sectors = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].filter(s => selectedSectors.has(s));
+        if (scope === 'sectors' && sectors.length === 0) {
+            alert('Wybierz przynajmniej jeden sektor wyspy (1–9)!');
+            return;
+        }
+        config = {
+            type: 'collectibles',
+            scope: scope,
+            sectors: sectors,
+            loops: collectLoops.value,
+            tolerance: parseInt(collectTolerance.value, 10),
+            lagBuffer: lagVal,
+            turboMode: turboVal,
+            runMode: runMode
+        };
+    } else {
+        const set = activeTab === 'explorer' ? selectedExplorers : selectedGeologists;
+        const list = activeTab === 'explorer' ? allExplorers : allGeologists;
+        const activeUnits = list.filter(u => set.has(u.name));
+        
+        if (activeUnits.length === 0) {
+            const typePlural = activeTab === 'explorer' ? 'odkrywcy' : 'geologa';
+            alert(`Wybierz przynajmniej jednego ${typePlural}!`);
+            return;
+        }
+
+        config = {
+            type: activeTab,
+            selectedUnits: activeUnits.map(u => u.name),
+            globalTask: bulkTaskSelect.value,
+            individualTasks: activeUnits.map(u => ({name: u.name, task: individualTasks[u.name] || bulkTaskSelect.value})),
+            lagBuffer: lagVal,
+            turboMode: turboVal,
+            runMode: runMode
+        };
+    }
 
     btnStart.disabled = true;
     btnStop.disabled = false;
-    statusLine.innerText = "Bot pracuje...";
+    statusLine.innerText = activeTab === 'collectibles' ? "Zbieranie znajdziek..." : "Bot pracuje...";
     
     await eel.run_bot(config)();
 };
@@ -234,7 +460,7 @@ lagBuffer.oninput = async () => {
 // EEL CALLBACKS
 eel.expose(on_bot_progress);
 function on_bot_progress(count) {
-    statusLine.innerText = `Wysłano: ${count}`;
+    statusLine.innerText = activeTab === 'collectibles' ? `Zebrano: ${count}` : `Wysłano: ${count}`;
 }
 
 eel.expose(on_bot_finished);

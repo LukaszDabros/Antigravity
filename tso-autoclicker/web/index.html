@@ -18,9 +18,22 @@
             <nav class="tab-nav">
                 <button id="tabExplorer" class="tab-btn active">🧭 ODKRYWCY</button>
                 <button id="tabGeologist" class="tab-btn">💎 GEOLODZY</button>
+                <button id="tabCollectibles" class="tab-btn">🔍 ZNAJDKI</button>
             </nav>
 
-            <div class="bulk-actions">
+            <div class="mode-bar">
+                <div class="mode-switch">
+                    <button id="modeDesktop" class="mode-btn active" title="Sterowanie fizyczną myszką na widocznym ekranie">🖥️ Ekran (Myszka)</button>
+                    <button id="modeCdp" class="mode-btn" title="Dedykowana przeglądarka CDP w tle — nie rusza Twojej myszki!">🕶️ W tle (Przeglądarka)</button>
+                </div>
+                <div id="bgBrowserControls" class="bg-controls hidden">
+                    <span id="bgStatusPill" class="bg-status-pill">⚪ Okno gry nieotwarte</span>
+                    <button id="btnLaunchBg" class="btn-royal small">🌐 Otwórz grę</button>
+                    <button id="btnToggleBg" class="btn-royal small" disabled>🙈 Schowaj w tle</button>
+                </div>
+            </div>
+
+            <div class="bulk-actions" id="bulkActionsBar">
                 <select id="bulkTaskSelect" class="btn-royal task-select-inline">
                     <!-- Options injected by JS based on tab -->
                 </select>
@@ -37,13 +50,79 @@
                     <!-- Cards will be injected by JS -->
                 </div>
 
+                <div class="collectibles-panel hidden" id="collectiblesPanel">
+                    <div class="collectibles-banner">
+                        <span class="pinky-swatch" title="Kolor docelowy #FF00FF (Pinky)"></span>
+                        <div>
+                            <h3>Zbieranie Znajdek (Pinky Clicker)</h3>
+                            <p class="hint">Wykrywa różowe znaczniki <code>#FF00FF</code> na wyspie, automatycznie zamyka przypadkowo otwarte okna (<code>X</code>) i oblatuje wybrane sektory 1–9.</p>
+                        </div>
+                    </div>
+
+                    <div class="collectibles-row pinky-ext-row hidden" id="pinkyExtRow">
+                        <div class="sectors-header">
+                            <span id="pinkyExtStatus" class="bg-status-pill">🟡 Pinky: sprawdź w oknie w tle</span>
+                            <div class="pinky-ext-btns">
+                                <button id="btnInstallPinky" class="btn-royal small" type="button">🧩 Zainstaluj Pinky</button>
+                                <button id="btnClearCacheReload" class="btn-royal small" type="button">🧹 Wyczyść cache i odśwież</button>
+                            </div>
+                        </div>
+                        <p class="hint">Nowy profil przeglądarki w tle wymaga jednorazowego dodania rozszerzenia Pinky oraz wyczyszczenia cache gry, aby znajdki świeciły na różowo.</p>
+                    </div>
+
+                    <div class="collectibles-row">
+                        <label for="collectScope">Zakres skanowania:</label>
+                        <select id="collectScope">
+                            <option value="sectors">Wszystkie wybrane sektory (klawisze 1–9)</option>
+                            <option value="current">Tylko bieżący widok mapy (bez przełączania)</option>
+                        </select>
+                    </div>
+
+                    <div id="sectorsConfig">
+                        <div class="collectibles-row">
+                            <div class="sectors-header">
+                                <label>Sektory wyspy (1–9):</label>
+                                <button id="btnToggleAllSectors" class="btn-royal small" type="button">Zaznacz / Odznacz wszystkie</button>
+                            </div>
+                            <div class="sector-chips" id="sectorChips">
+                                <!-- 1..9 chips injected by JS -->
+                            </div>
+                        </div>
+
+                        <div class="collectibles-row">
+                            <label for="collectLoops">Liczba okrążeń wyspy:</label>
+                            <select id="collectLoops">
+                                <option value="auto">Automatycznie (aż puste okrążenie — 0 znajdziek)</option>
+                                <option value="1">1 okrążenie</option>
+                                <option value="2">2 okrążenia</option>
+                                <option value="3">3 okrążenia</option>
+                                <option value="0">Bez limitu (do kliknięcia STOP)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="collectibles-row">
+                        <div class="slider-header">
+                            <span>Tolerancja koloru różowego (#FF00FF):</span>
+                            <span class="lag-value-pill">± <strong id="valTolerance">30</strong></span>
+                        </div>
+                        <input type="range" id="collectTolerance" min="10" max="60" step="2" value="30">
+                        <p class="hint">Domyślnie 30. Zwiększ delikatnie, jeśli nie łapie wszystkich znaczników, lub zmniejsz przy fałszywych kliknięciach.</p>
+                    </div>
+
+                    <div class="collectibles-actions">
+                        <button id="btnTestScan" class="btn-royal small" type="button">🔎 Test skanu (bieżący widok)</button>
+                        <span id="testScanResult" class="test-scan-result"></span>
+                    </div>
+                </div>
+
                 <div class="footer-dock">
                     <div class="controls-panel">
                         <div class="control-buttons">
                             <button id="btnStart" class="btn-royal green">▶ START</button>
                             <button id="btnStop" class="btn-royal red" disabled>■ STOP</button>
                         </div>
-                        <div class="shortcut-hint">Awaryjne zatrzymanie: klawisz <strong>ESC</strong> lub róg ekranu</div>
+                        <div class="shortcut-hint" id="shortcutHint">Awaryjne zatrzymanie: klawisz <strong>ESC</strong> lub róg ekranu</div>
                     </div>
 
                     <div class="calibration-section">
