@@ -839,6 +839,26 @@ body.projector-mode .admin-only-control {
   text-decoration: line-through;
 }
 
+/* Blokada wyboru kolejnej litery w trybie "1 litera na kolejkę" */
+.keyboard-turn-lock-notice {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 7px 12px;
+  border-radius: 8px;
+  letter-spacing: 0.5px;
+}
+
+.keyboard-container.turn-locked .letter-btn:not(.status-hit):not(.status-missed) {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
 /* ================== KOMUNIKATY I TOAST ================== */
 .toast-banner {
   position: fixed;
@@ -1425,6 +1445,49 @@ body.projector-mode .admin-only-control {
   font-weight: 700;
 }
 
+/* Selektor sposobu gry (wiele liter / 1 litera na kolejkę) */
+.turn-mode-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-turn-mode {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+  padding: 9px 8px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-turn-mode:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--neon-blue);
+  color: #fff;
+}
+
+.btn-turn-mode.active {
+  background: linear-gradient(135deg, #8b5cf6, #6366f1);
+  border-color: #c4b5fd;
+  color: #fff;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.45);
+}
+
+.turn-mode-desc {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+  background: rgba(8, 14, 26, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+
 /* ================== PASEK STATUSU RUND I PREMII ================== */
 .game-status-bar {
   display: flex;
@@ -1456,6 +1519,15 @@ body.projector-mode .admin-only-control {
 .status-pill.bonus-pill {
   border-color: var(--gold-glow);
   box-shadow: 0 0 15px rgba(255, 200, 55, 0.3);
+}
+
+.status-pill.mode-pill {
+  border-color: #a78bfa;
+  box-shadow: 0 0 15px rgba(167, 139, 250, 0.28);
+}
+
+.mode-pill .pill-val {
+  color: #c4b5fd;
 }
 
 .pill-label {

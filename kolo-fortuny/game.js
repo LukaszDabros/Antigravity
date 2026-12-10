@@ -24,6 +24,8 @@ const MIN_TEAMS = 2;
 const MAX_TEAMS = 5;
 const MIN_ROUNDS = 1;
 const MAX_ROUNDS = 20;
+const CONSONANT_REWARD = 200;
+const VOWEL_COST = 200;
 
 const DEFAULT_TEAMS = [
   { id: 1, name: "Drużyna 1 (Niebieska)", label: "Drużyna 1 (Niebieska)", color: "#6bb0ff" },
@@ -98,6 +100,8 @@ class WheelGame {
     this.isRoundOver = false;
     this.isRoundStarted = false;
     this.isGameStarted = this.teams.some(t => t.score > 0 || t.wins > 0);
+    this.turnMode = localStorage.getItem('kolo_fortuny_turn_mode') === 'single' ? 'single' : 'multi';
+    this.hasPickedLetterThisTurn = false;
     this.roundSessionId = 0;
     this.revealSessionId = 0;
 
@@ -164,6 +168,8 @@ class WheelGame {
             if (parsed.letterTimerDuration) this.letterTimerDuration = parsed.letterTimerDuration;
             if (typeof parsed.timerEnabled === 'boolean') this.timerEnabled = parsed.timerEnabled;
             if (parsed.timerDuration) this.timerDuration = parsed.timerDuration;
+            if (parsed.turnMode === 'single' || parsed.turnMode === 'multi') this.turnMode = parsed.turnMode;
+            this.hasPickedLetterThisTurn = !!parsed.hasPickedLetterThisTurn;
 
             const cleanLetters = this.currentPhraseObj.phrase.replace(/[^A-ZĄĆĘŁŃÓŚŹŻ]/g, '');
             this.totalLetterCount = cleanLetters.length;
@@ -188,6 +194,7 @@ class WheelGame {
 
     this.updateTeamsUI();
     this.updateRoundInfoUI();
+    this.updateTurnModeUI();
     this.updateTimerControlsUI();
     this.setCategory(this.selectedCategory, false, this.mode !== 'board');
     this.applyModeRestrictions();
@@ -252,12 +259,62 @@ class WheelGame {
     this.broadcastState();
   }
 
+  // Ustawienie sposobu gry: 'multi' (wiele liter na kolejkę) lub 'single' (1 litera na kolejkę)
+  setTurnMode(mode) {
+    const normalized = mode === 'single' ? 'single' : 'multi';
+    if (normalized === this.turnMode) return;
+
+    this.turnMode = normalized;
+    if (this.turnMode === 'multi') {
+      this.hasPickedLetterThisTurn = false;
+    }
+
+    try {
+      localStorage.setItem('kolo_fortuny_turn_mode', this.turnMode);
+    } catch (e) {}
+
+    audioFX.playClick();
+    this.updateTurnModeUI();
+    this.syncKeyboardUI();
+    this.broadcastState();
+    this.showToast(
+      this.turnMode === 'single'
+        ? '🎮 Tryb gry: 1 litera na kolejkę (samogłoski −200 pkt).'
+        : '🎮 Tryb gry: Wiele liter na kolejkę (samogłoski −200 pkt).',
+      'info',
+      3000
+    );
+  }
+
+  updateTurnModeUI() {
+    if (this.hostTurnModeSelector) {
+      this.hostTurnModeSelector.querySelectorAll('.btn-turn-mode').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.turnMode === this.turnMode);
+      });
+    }
+
+    const descEl = document.getElementById('hostTurnModeDesc');
+    if (descEl) {
+      descEl.textContent = this.turnMode === 'single'
+        ? 'Po trafieniu 1 litery drużyna może już tylko odgadnąć hasło lub oddać kolejkę. Samogłoski: −200 pkt za każdą.'
+        : 'Po trafieniu litery drużyna może wybierać kolejne litery lub odgadnąć hasło. Samogłoski: −200 pkt za każdą.';
+    }
+
+    const modeDisplay = document.getElementById('currentTurnModeDisplay');
+    if (modeDisplay) {
+      modeDisplay.textContent = this.turnMode === 'single' ? '1 litera / kolejkę' : 'Wiele liter';
+    }
+  }
+
   bindDOM() {
     this.categoryEl = document.getElementById('categoryName');
     this.boardGridEl = document.getElementById('letterBoardGrid');
     this.teamsPodiumEl = document.getElementById('teamsPodium');
     this.hostTeamNamesContainer = document.getElementById('hostTeamNamesContainer');
     this.hostTeamCountSelector = document.getElementById('hostTeamCountSelector');
+    this.hostTurnModeSelector = document.getElementById('hostTurnModeSelector');
+    this.keyboardContainer = document.getElementById('keyboardContainer');
+    this.keyboardTurnLockNotice = document.getElementById('keyboardTurnLockNotice');
     this.consonantsContainer = document.getElementById('consonantsRow');
     this.vowelsContainer = document.getElementById('vowelsRow');
     this.toastEl = document.getElementById('toastBanner');
@@ -496,6 +553,18 @@ class WheelGame {
       btnRoundsInc.addEventListener('click', () => {
         audioFX.playClick();
         this.setMaxRounds(this.maxRounds + 1);
+      });
+    }
+
+    // Wybór sposobu gry: wiele liter vs 1 litera na kolejkę
+    if (this.hostTurnModeSelector) {
+      this.hostTurnModeSelector.querySelectorAll('.btn-turn-mode').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.turnMode;
+          if (mode === 'multi' || mode === 'single') {
+            this.setTurnMode(mode);
+          }
+        });
       });
     }
 
@@ -1090,7 +1159,7 @@ class WheelGame {
     return btn;
   }
 
-  // Synchronizuje wizualny stan wszystkich przycisków liter (trafione / wykreślone / czyste)
+  // Synchronizuje wizualny stan wszystkich przycisków liter (trafione / wykreślone / czyste + blokada w trybie 1 litery)
   syncKeyboardUI() {
     const normalizedPhrase = this.currentPhraseObj ? this.currentPhraseObj.phrase.toUpperCase() : '';
     document.querySelectorAll('.letter-btn').forEach(btn => {
@@ -1104,6 +1173,14 @@ class WheelGame {
         }
       }
     });
+
+    const isLockedForTurn = this.turnMode === 'single' && this.hasPickedLetterThisTurn && !this.isRoundOver;
+    if (this.keyboardContainer) {
+      this.keyboardContainer.classList.toggle('turn-locked', isLockedForTurn);
+    }
+    if (this.keyboardTurnLockNotice) {
+      this.keyboardTurnLockNotice.style.display = isLockedForTurn ? 'block' : 'none';
+    }
   }
 
   // Rozmieszczenie słów w wierszach tablicy (centrowanie jak w teleturnieju)
@@ -1164,6 +1241,7 @@ class WheelGame {
     this.isRoundStarted = false;
     this.isRoundOver = false;
     this.isAnimating = false;
+    this.hasPickedLetterThisTurn = false;
     this.consecutiveTimeouts = 0;
     this.stopCountdownTimer(false);
 
@@ -1278,6 +1356,13 @@ class WheelGame {
   async handleLetterSelect(letter) {
     if (this.isAnimating || this.isRoundOver) return;
 
+    // Blokada w trybie "1 litera na kolejkę" po wykorzystaniu wyboru w bieżącej turze
+    if (this.turnMode === 'single' && this.hasPickedLetterThisTurn) {
+      if (this.mode !== 'board') audioFX.playClick();
+      this.showToast('🔒 W trybie "1 litera na kolejkę" wybrano już literę — odgadnij hasło lub oddaj kolejkę!', 'info', 3000);
+      return;
+    }
+
     // Na ekranie TV/Rzutnik połączonym z oknem administratora delegujemy kliknięcie do administratora
     // (jeden główny zegar, jeden dźwięk i pełna synchronizacja obu ekranów)
     if (this.mode === 'board' && this.hasHostWindow && this.channel) {
@@ -1304,18 +1389,28 @@ class WheelGame {
 
     this.guessedLetters.add(letter);
     const btn = document.getElementById(`btnLetter_${letter}`);
+    const isVowel = VOWELS.includes(letter);
 
     // Sprawdź czy litera jest w haśle
     const normalizedPhrase = this.currentPhraseObj.phrase.toUpperCase();
     const isPresent = normalizedPhrase.includes(letter);
 
     if (!isPresent) {
-      // 2. Pudło - brak litery w haśle
+      // 2. Pudło - brak litery w haśle (za samogłoskę i tak odliczamy 200 pkt w obu trybach)
       if (btn) {
         btn.classList.add('status-missed');
       }
+      if (isVowel) {
+        this.teams[this.activeTeamIndex].score -= VOWEL_COST;
+        this.updateTeamsUI();
+      }
       audioFX.playWrong();
-      this.showToast(`Niestety, w haśle nie ma litery "${letter}"! Następna drużyna.`, 'error');
+      this.showToast(
+        isVowel
+          ? `Niestety, w haśle nie ma samogłoski "${letter}" (−${VOWEL_COST} pkt)! Następna drużyna.`
+          : `Niestety, w haśle nie ma litery "${letter}"! Następna drużyna.`,
+        'error'
+      );
       this.passTurn(false);
       return;
     }
@@ -1341,7 +1436,12 @@ class WheelGame {
       this.channel.postMessage({ type: 'LETTER_HIGHLIGHT', letter });
     }
 
-    this.showToast(`Trafienie! Litera "${letter}" występuje ${occurrences} raz(y)!`, 'success');
+    this.showToast(
+      isVowel
+        ? `Samogłoska "${letter}" występuje ${occurrences} raz(y) (−${VOWEL_COST} pkt)!`
+        : `Trafienie! Spółgłoska "${letter}" występuje ${occurrences} raz(y)!`,
+      'success'
+    );
 
     // KROK B: Sekwencyjne obracanie kafelków z dźwiękiem gongu/dingu
     await this.wait(650);
@@ -1372,13 +1472,15 @@ class WheelGame {
       return;
     }
 
-    // Przyznanie punktów aktywnej drużynie (200 pkt za każdą odsłoniętą literę)
-    const pointsGained = occurrences * 200;
-    this.teams[this.activeTeamIndex].score += pointsGained;
+    // Rozliczenie punktów:
+    // - Samogłoska: −200 pkt (w obu trybach gry)
+    // - Spółgłoska: +200 pkt za każdą odsłoniętą płytkę
+    const scoreDelta = isVowel ? -VOWEL_COST : (occurrences * CONSONANT_REWARD);
+    const deltaLabel = scoreDelta >= 0 ? `+${scoreDelta} pkt` : `−${Math.abs(scoreDelta)} pkt`;
+    this.teams[this.activeTeamIndex].score += scoreDelta;
     this.updateTeamsUI();
 
     this.isAnimating = false;
-    this.broadcastState();
 
     // Sprawdź czy całe hasło zostało już odsłonięte literami
     const remainingHiddenTiles = document.querySelectorAll('.board-tile.hidden-letter');
@@ -1386,22 +1488,36 @@ class WheelGame {
 
     if (isPhraseFullyRevealed || this.revealedLetterCount >= this.totalLetterCount) {
       // Całe hasło zostało odsłonięte -> zatrzymujemy odliczanie i kończymy rundę zwycięstwem
+      this.hasPickedLetterThisTurn = false;
       this.isRoundOver = true;
       this.stopCountdownTimer(false);
       const bonus = this.getRoundBonus();
       this.teams[this.activeTeamIndex].score += bonus;
       this.updateTeamsUI();
+      this.syncKeyboardUI();
       this.finishRoundWithVictory(`Brawo! Całe hasło odsłonięte przez: ${this.teams[this.activeTeamIndex].name}! (+${bonus.toLocaleString('pl-PL')} pkt premii)`);
     } else {
-      // W haśle są jeszcze zakryte litery - włącza się timer na odgadnięcie hasła (lub na wybór kolejnej litery)
+      // W trybie 1 litery na kolejkę blokujemy wybór kolejnej litery aż do zmiany kolejki
+      if (this.turnMode === 'single') {
+        this.hasPickedLetterThisTurn = true;
+      }
+      this.syncKeyboardUI();
+      this.broadcastState();
+
+      // W haśle są jeszcze zakryte litery - włącza się timer na odgadnięcie hasła (lub na kolejną literę w trybie multi)
       if (this.timerEnabled && this.timerDuration > 0) {
         this.startCountdownTimer(this.timerDuration, 'phrase');
-        this.showToast(`Trafienie! Litera "${letter}" x${occurrences} (+${pointsGained} pkt). Czas na odgadnięcie hasła: ${this.timerDuration}s!`, 'success', 3500);
-      } else if (this.letterTimerEnabled && this.letterTimerDuration > 0) {
+        const extraInfo = this.turnMode === 'single'
+          ? ' Odgadnij hasło lub oddaj kolejkę!'
+          : '';
+        this.showToast(`Litera "${letter}" x${occurrences} (${deltaLabel}). Czas na odgadnięcie hasła: ${this.timerDuration}s!${extraInfo}`, 'success', 3500);
+      } else if (this.turnMode === 'multi' && this.letterTimerEnabled && this.letterTimerDuration > 0) {
         this.startCountdownTimer(this.letterTimerDuration, 'letter');
-        this.showToast(`${this.teams[this.activeTeamIndex].name} zdobywa +${pointsGained} pkt! Masz ${this.letterTimerDuration}s na kolejną literę.`, 'success', 3000);
+        this.showToast(`${this.teams[this.activeTeamIndex].name} (${deltaLabel})! Masz ${this.letterTimerDuration}s na kolejną literę.`, 'success', 3000);
+      } else if (this.turnMode === 'single') {
+        this.showToast(`${this.teams[this.activeTeamIndex].name} (${deltaLabel}). Limit 1 litery wykorzystany — odgadnij hasło lub kliknij Pas!`, 'success', 3500);
       } else {
-        this.showToast(`${this.teams[this.activeTeamIndex].name} zdobywa +${pointsGained} pkt i zachowuje ruch!`, 'success');
+        this.showToast(`${this.teams[this.activeTeamIndex].name} (${deltaLabel}) zachowuje ruch!`, 'success');
       }
     }
   }
@@ -1428,8 +1544,10 @@ class WheelGame {
       this.showToast(`${this.teams[this.activeTeamIndex].name} oddaje kolejkę.`, 'info');
     }
 
+    this.hasPickedLetterThisTurn = false;
     this.activeTeamIndex = (this.activeTeamIndex + 1) % this.teams.length;
     this.updateTeamsUI();
+    this.syncKeyboardUI();
     this.broadcastState();
 
     if (this.isRoundStarted && autoStartLetterTimer && this.letterTimerEnabled && this.letterTimerDuration > 0 && !this.isRoundOver && this.mode !== 'board') {
@@ -1728,10 +1846,12 @@ class WheelGame {
 
   finishRoundWithVictory(message) {
     this.isRoundOver = true;
+    this.hasPickedLetterThisTurn = false;
     this.stopCountdownTimer(false);
     this.teams[this.activeTeamIndex].wins += 1;
     audioFX.playVictory();
     this.updateTeamsUI();
+    this.syncKeyboardUI();
     this.broadcastState();
 
     if (this.currentRound >= this.maxRounds) {
@@ -1872,6 +1992,8 @@ class WheelGame {
       isRoundOver: this.isRoundOver,
       isRoundStarted: this.isRoundStarted,
       isGameStarted: this.isGameStarted,
+      turnMode: this.turnMode,
+      hasPickedLetterThisTurn: this.hasPickedLetterThisTurn,
       currentRound: this.currentRound,
       maxRounds: this.maxRounds,
       selectedCategory: this.selectedCategory,
@@ -2096,6 +2218,13 @@ class WheelGame {
     if (typeof state.isGameStarted === 'boolean') {
       this.isGameStarted = state.isGameStarted;
       this.updateTeamCountButtonsUI();
+    }
+    if (state.turnMode === 'single' || state.turnMode === 'multi') {
+      this.turnMode = state.turnMode;
+      this.updateTurnModeUI();
+    }
+    if (typeof state.hasPickedLetterThisTurn === 'boolean') {
+      this.hasPickedLetterThisTurn = state.hasPickedLetterThisTurn;
     }
     this.currentRound = state.currentRound;
     this.maxRounds = state.maxRounds;

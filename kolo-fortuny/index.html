@@ -57,6 +57,10 @@
         <span class="pill-label">🏆 PREMIA ZA HASŁO:</span>
         <strong id="currentBonusDisplay" class="pill-val">+1 000 pkt</strong>
       </div>
+      <div class="status-pill mode-pill">
+        <span class="pill-label">🎮 TRYB:</span>
+        <strong id="currentTurnModeDisplay" class="pill-val">Wiele liter</strong>
+      </div>
     </div>
 
     <!-- Kategoria hasła -->
@@ -89,11 +93,14 @@
       </div>
 
       <!-- Klawiatura liter z rozróżnieniem na spółgłoski i samogłoski -->
-      <div class="keyboard-container">
+      <div id="keyboardContainer" class="keyboard-container">
+        <div id="keyboardTurnLockNotice" class="keyboard-turn-lock-notice" style="display: none;">
+          🔒 Wykorzystano 1 literę w tej kolejce — odgadnij hasło lub kliknij „Oddaj kolejkę (Pas)”
+        </div>
         <!-- Spółgłoski -->
         <div class="keyboard-group">
           <div class="keyboard-label">
-            <span>🟦 Spółgłoski:</span>
+            <span>🟦 Spółgłoski (+200 pkt za każdą odsłoniętą):</span>
           </div>
           <div id="consonantsRow" class="keyboard-letters-row">
             <!-- Przyciski spółgłosek generowane przez game.js -->
@@ -103,7 +110,7 @@
         <!-- Samogłoski -->
         <div class="keyboard-group">
           <div class="keyboard-label vowels-label">
-            <span>🟪 Samogłoski:</span>
+            <span>🟪 Samogłoski (−200 pkt za wybór):</span>
           </div>
           <div id="vowelsRow" class="keyboard-letters-row">
             <!-- Przyciski samogłosek generowane przez game.js -->
@@ -268,6 +275,18 @@
         </div>
         <div id="hostRoundsBonusPreview" class="rounds-bonus-preview">
           Premia: Runda 1 (+1 000 pkt) → Runda 5 (+5 000 pkt)
+        </div>
+      </div>
+
+      <!-- Sposób gry: ile liter w jednej kolejce (Administrator) -->
+      <div class="host-card">
+        <span class="host-card-title">🎮 Sposób gry (wybór liter na kolejkę):</span>
+        <div id="hostTurnModeSelector" class="turn-mode-selector" role="group" aria-label="Wybierz sposób gry">
+          <button type="button" class="btn-turn-mode active" data-turn-mode="multi">♾️ Wiele liter</button>
+          <button type="button" class="btn-turn-mode" data-turn-mode="single">1️⃣ 1 litera</button>
+        </div>
+        <div id="hostTurnModeDesc" class="turn-mode-desc">
+          Po trafieniu litery drużyna może wybierać kolejne litery lub odgadnąć hasło. Samogłoski: −200 pkt za każdą.
         </div>
       </div>
 
