@@ -10,6 +10,9 @@ const CATEGORY_LABELS = {
   "GEOGRAFIA": "🌍 Geografia",
   "JEZYK_POLSKI": "📖 Język polski (przysłowia)",
   "POLIGLOTA": "🗣️ Poliglota (języki obce)",
+  "FILM_MUZYKA": "🎬 Film i Muzyka",
+  "NAUKA_TECHNIKA": "🔬 Nauka i Technologia",
+  "KUCHNIA_CODZIENNOSC": "🍽️ Kuchnia i Życie Codzienne",
   "ALL": "🎲 Różne kategorie"
 };
 
@@ -19,6 +22,8 @@ const BOARD_COLS = 14;
 
 const MIN_TEAMS = 2;
 const MAX_TEAMS = 5;
+const MIN_ROUNDS = 1;
+const MAX_ROUNDS = 20;
 
 const DEFAULT_TEAMS = [
   { id: 1, name: "Drużyna 1 (Niebieska)", label: "Drużyna 1 (Niebieska)", color: "#6bb0ff" },
@@ -34,10 +39,14 @@ class WheelGame {
     this.phrases = getPhrasesByCategory(this.selectedCategory);
     this.currentPhraseIndex = 0;
     this.currentPhraseObj = null;
+    this.usedPhrases = new Set();
 
-    // Struktura 5 rund z rosnącą premią
+    // Struktura rund z rosnącą premią (1000 pkt * numer rundy), domyślnie 5 rund
     this.currentRound = 1;
-    this.maxRounds = 5;
+    const savedMaxRounds = parseInt(localStorage.getItem('kolo_fortuny_max_rounds'), 10);
+    this.maxRounds = (!isNaN(savedMaxRounds) && savedMaxRounds >= MIN_ROUNDS && savedMaxRounds <= MAX_ROUNDS)
+      ? savedMaxRounds
+      : 5;
 
     // Zapamiętane nazwy drużyn (aby zachować je przy zmianie liczby drużyn)
     this.savedTeamNames = {};
@@ -87,17 +96,32 @@ class WheelGame {
     this.totalLetterCount = 0;
     this.isAnimating = false;
     this.isRoundOver = false;
+    this.isRoundStarted = false;
+    this.isGameStarted = this.teams.some(t => t.score > 0 || t.wins > 0);
+    this.roundSessionId = 0;
     this.revealSessionId = 0;
 
-    // Obsługa timera na hasło po odsłonięciu ostatniej litery
+    // Obsługa timera na wybór literki (domyślnie 10s) oraz na odgadnięcie hasła (domyślnie 15s)
+    const savedLetterTimerEnabled = localStorage.getItem('kolo_fortuny_letter_timer_enabled');
+    this.letterTimerEnabled = savedLetterTimerEnabled !== null ? (savedLetterTimerEnabled === 'true') : true;
+
+    const savedLetterTimerDuration = localStorage.getItem('kolo_fortuny_letter_timer_duration');
+    this.letterTimerDuration = savedLetterTimerDuration ? parseInt(savedLetterTimerDuration, 10) : 10;
+
     const savedTimerEnabled = localStorage.getItem('kolo_fortuny_timer_enabled');
     this.timerEnabled = savedTimerEnabled !== null ? (savedTimerEnabled === 'true') : true;
 
     const savedTimerDuration = localStorage.getItem('kolo_fortuny_timer_duration');
     this.timerDuration = savedTimerDuration ? parseInt(savedTimerDuration, 10) : 15;
-    this.timerRemaining = this.timerDuration;
+
+    this.timerRemaining = this.letterTimerEnabled ? this.letterTimerDuration : this.timerDuration;
+    this.activeTimerTotal = this.timerRemaining;
+    this.activeTimerMode = null; // 'letter' | 'phrase' | null
     this.timerInterval = null;
+    this.timerRunId = 0;
     this.isTimerActive = false;
+    this.isTimerPaused = false;
+    this.consecutiveTimeouts = 0;
 
     // Obsługa synchronizacji wieloekranowej (BroadcastChannel)
     this.channel = null;
@@ -109,6 +133,7 @@ class WheelGame {
     // Tryb wyświetlania (board = tylko ekran uczestników/TV, standard = normalny z ukrytym panelem, host = pulpit gospodarza)
     const urlParams = new URLSearchParams(window.location.search);
     this.mode = urlParams.get('mode') || 'standard';
+    this.hasHostWindow = false;
   }
 
   init() {
@@ -135,6 +160,8 @@ class WheelGame {
               this.activeTeamIndex = 0;
             }
             if (Array.isArray(parsed.guessedLetters)) this.guessedLetters = new Set(parsed.guessedLetters);
+            if (typeof parsed.letterTimerEnabled === 'boolean') this.letterTimerEnabled = parsed.letterTimerEnabled;
+            if (parsed.letterTimerDuration) this.letterTimerDuration = parsed.letterTimerDuration;
             if (typeof parsed.timerEnabled === 'boolean') this.timerEnabled = parsed.timerEnabled;
             if (parsed.timerDuration) this.timerDuration = parsed.timerDuration;
 
@@ -183,6 +210,8 @@ class WheelGame {
     const roundDisplay = document.getElementById('currentRoundDisplay');
     const bonusDisplay = document.getElementById('currentBonusDisplay');
     const hostBonusPreview = document.getElementById('hostBonusPreview');
+    const maxRoundsInput = document.getElementById('hostMaxRoundsInput');
+    const roundsBonusPreview = document.getElementById('hostRoundsBonusPreview');
 
     if (roundDisplay) {
       roundDisplay.textContent = `${this.currentRound} / ${this.maxRounds}`;
@@ -193,6 +222,34 @@ class WheelGame {
     if (hostBonusPreview) {
       hostBonusPreview.textContent = `+${bonus.toLocaleString('pl-PL')} pkt`;
     }
+    if (maxRoundsInput && maxRoundsInput !== document.activeElement && parseInt(maxRoundsInput.value, 10) !== this.maxRounds) {
+      maxRoundsInput.value = this.maxRounds;
+    }
+    if (roundsBonusPreview) {
+      const maxBonus = (this.maxRounds * 1000).toLocaleString('pl-PL');
+      roundsBonusPreview.textContent = this.maxRounds === 1
+        ? 'Premia: Runda 1 (+1 000 pkt)'
+        : `Premia: Runda 1 (+1 000 pkt) → Runda ${this.maxRounds} (+${maxBonus} pkt)`;
+    }
+  }
+
+  setMaxRounds(newMaxRounds) {
+    let parsed = parseInt(newMaxRounds, 10);
+    if (isNaN(parsed)) return;
+    parsed = Math.max(MIN_ROUNDS, Math.min(MAX_ROUNDS, parsed));
+
+    if (parsed < this.currentRound) {
+      parsed = this.currentRound;
+      this.showToast(`Aktualnie trwa Runda ${this.currentRound} — nie można ustawić mniej niż ${this.currentRound} rund.`, 'info', 3000);
+    }
+
+    this.maxRounds = parsed;
+    try {
+      localStorage.setItem('kolo_fortuny_max_rounds', this.maxRounds);
+    } catch (e) {}
+
+    this.updateRoundInfoUI();
+    this.broadcastState();
   }
 
   bindDOM() {
@@ -257,29 +314,81 @@ class WheelGame {
     document.getElementById('btnHostOpenProjector').addEventListener('click', () => this.openProjectorWindow());
     document.getElementById('btnApplyCustomPhrase').addEventListener('click', () => this.applyCustomPhrase());
 
-    // Kontrolki timera w panelu administratora i widget na ekranie
+    // Kontrolki timerów w panelu administratora i widget na ekranie
     this.timerWidget = document.getElementById('gameTimerWidget');
+    this.timerTitleEl = document.getElementById('timerTitle');
     this.timerSecondsDisplay = document.getElementById('timerSecondsDisplay');
     this.timerProgressBar = document.getElementById('timerProgressBar');
     this.timerStatusLabel = document.getElementById('timerStatusLabel');
 
-    // Szybki przełącznik timera na górnym pasku
+    // Szybki przełącznik timerów na górnym pasku
     const btnQuickTimer = document.getElementById('btnToggleTimerQuick');
     if (btnQuickTimer) {
       btnQuickTimer.addEventListener('click', () => {
-        this.timerEnabled = !this.timerEnabled;
+        const nextEnabled = !(this.timerEnabled || this.letterTimerEnabled);
+        this.timerEnabled = nextEnabled;
+        this.letterTimerEnabled = nextEnabled;
         try {
           localStorage.setItem('kolo_fortuny_timer_enabled', this.timerEnabled);
+          localStorage.setItem('kolo_fortuny_letter_timer_enabled', this.letterTimerEnabled);
         } catch (e) {}
-        if (!this.timerEnabled && this.isTimerActive) {
+        if (!nextEnabled && this.isTimerActive) {
           this.stopCountdownTimer(true);
         }
         this.updateTimerControlsUI();
         this.broadcastState();
-        this.showToast(this.timerEnabled ? `⏱️ Włączono odliczanie (${this.timerDuration}s po odsłonięciu ostatniej litery)` : '⏱️ Wyłączono odliczanie czasu', 'info', 2500);
+        this.showToast(
+          nextEnabled
+            ? `⏱️ Włączono timery (litera: ${this.letterTimerDuration}s, hasło: ${this.timerDuration}s)`
+            : '⏱️ Wyłączono odliczanie czasu',
+          'info',
+          2500
+        );
       });
     }
 
+    // Timer na wybór literki (domyślnie 10s)
+    const letterTimerCheckbox = document.getElementById('letterTimerEnabledCheckbox');
+    if (letterTimerCheckbox) {
+      letterTimerCheckbox.checked = this.letterTimerEnabled;
+      letterTimerCheckbox.addEventListener('change', (e) => {
+        this.letterTimerEnabled = e.target.checked;
+        try {
+          localStorage.setItem('kolo_fortuny_letter_timer_enabled', this.letterTimerEnabled);
+        } catch (e) {}
+        if (!this.letterTimerEnabled && this.isTimerActive && this.activeTimerMode === 'letter') {
+          this.stopCountdownTimer(true);
+        }
+        this.updateTimerControlsUI();
+        this.broadcastState();
+      });
+    }
+
+    const letterTimerInput = document.getElementById('letterTimerDurationInput');
+    if (letterTimerInput) {
+      letterTimerInput.value = this.letterTimerDuration;
+      letterTimerInput.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!isNaN(val) && val > 0) {
+          this.letterTimerDuration = val;
+          try {
+            localStorage.setItem('kolo_fortuny_letter_timer_duration', this.letterTimerDuration);
+          } catch (e) {}
+          this.updateTimerControlsUI();
+          this.broadcastState();
+        }
+      });
+    }
+
+    const btnStartLetterTimer = document.getElementById('btnHostStartLetterTimer');
+    if (btnStartLetterTimer) {
+      btnStartLetterTimer.addEventListener('click', () => {
+        this.consecutiveTimeouts = 0;
+        this.startCountdownTimer(this.letterTimerDuration, 'letter');
+      });
+    }
+
+    // Timer na odgadnięcie hasła po odsłonięciu litery (domyślnie 15s)
     const timerCheckbox = document.getElementById('timerEnabledCheckbox');
     if (timerCheckbox) {
       timerCheckbox.checked = this.timerEnabled;
@@ -288,7 +397,7 @@ class WheelGame {
         try {
           localStorage.setItem('kolo_fortuny_timer_enabled', this.timerEnabled);
         } catch (e) {}
-        if (!this.timerEnabled && this.isTimerActive) {
+        if (!this.timerEnabled && this.isTimerActive && this.activeTimerMode === 'phrase') {
           this.stopCountdownTimer(true);
         }
         this.updateTimerControlsUI();
@@ -315,16 +424,32 @@ class WheelGame {
     const btnStartTimer = document.getElementById('btnHostStartTimer');
     if (btnStartTimer) {
       btnStartTimer.addEventListener('click', () => {
-        this.startCountdownTimer(this.timerDuration, false);
+        this.consecutiveTimeouts = 0;
+        this.isRoundStarted = true;
+        this.startCountdownTimer(this.timerDuration, 'phrase');
       });
     }
 
-    const btnStopTimer = document.getElementById('btnHostStopTimer');
-    if (btnStopTimer) {
-      btnStopTimer.addEventListener('click', () => {
+    // Jeden wspólny przycisk Start / Pauza / Wznów (pasek górny, panel admina, widżet timera)
+    this.timerToggleButtons = [
+      document.getElementById('btnTopTimerToggle'),
+      document.getElementById('btnHostStartRound'),
+      document.getElementById('btnHostTimerToggle'),
+      document.getElementById('btnWidgetTimerToggle')
+    ].filter(Boolean);
+    this.timerToggleButtons.forEach(btn => {
+      btn.addEventListener('click', () => this.toggleStartPauseTimer());
+    });
+
+    const stopButtons = [
+      document.getElementById('btnHostStopTimer'),
+      document.getElementById('btnWidgetStopTimer')
+    ].filter(Boolean);
+    stopButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
         this.stopCountdownTimer(true);
       });
-    }
+    });
 
     // Wybór kategorii w panelu administratora
     const hostCatSelect = document.getElementById('hostCategorySelect');
@@ -340,6 +465,37 @@ class WheelGame {
       btnApplyCategory.addEventListener('click', () => {
         const val = hostCatSelect ? hostCatSelect.value : 'BOZE_NARODZENIE';
         this.setCategory(val, true);
+      });
+    }
+
+    // Ustawienie liczby rund w panelu administratora (1-20)
+    const maxRoundsInput = document.getElementById('hostMaxRoundsInput');
+    if (maxRoundsInput) {
+      maxRoundsInput.value = this.maxRounds;
+      maxRoundsInput.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!isNaN(val) && val >= MIN_ROUNDS && val <= MAX_ROUNDS) {
+          this.setMaxRounds(val);
+        }
+      });
+      maxRoundsInput.addEventListener('change', (e) => {
+        this.setMaxRounds(e.target.value);
+      });
+    }
+
+    const btnRoundsDec = document.getElementById('btnRoundsDec');
+    if (btnRoundsDec) {
+      btnRoundsDec.addEventListener('click', () => {
+        audioFX.playClick();
+        this.setMaxRounds(this.maxRounds - 1);
+      });
+    }
+
+    const btnRoundsInc = document.getElementById('btnRoundsInc');
+    if (btnRoundsInc) {
+      btnRoundsInc.addEventListener('click', () => {
+        audioFX.playClick();
+        this.setMaxRounds(this.maxRounds + 1);
       });
     }
 
@@ -411,8 +567,8 @@ class WheelGame {
 
     if (reloadNow) {
       audioFX.playClick();
-      this.loadNewPhrase(null);
-      this.showToast(`Kategoria zmieniona na: ${CATEGORY_LABELS[this.selectedCategory]}!`, 'success');
+      this.loadNewPhrase(null, true);
+      this.showToast(`Kategoria zmieniona na: ${CATEGORY_LABELS[this.selectedCategory]}! Kliknij "Start rundy", aby rozpocząć czas.`, 'success');
     }
 
     if (shouldBroadcast) {
@@ -422,7 +578,11 @@ class WheelGame {
 
   // Zmiana klasy motywu tła na elemencie body w zależności od kategorii
   applyThemeForCategory(catKey) {
-    const themeClasses = ['theme-BOZE_NARODZENIE', 'theme-SPORT', 'theme-HISTORIA', 'theme-GEOGRAFIA', 'theme-JEZYK_POLSKI', 'theme-POLIGLOTA', 'theme-ALL'];
+    const themeClasses = [
+      'theme-BOZE_NARODZENIE', 'theme-SPORT', 'theme-HISTORIA',
+      'theme-GEOGRAFIA', 'theme-JEZYK_POLSKI', 'theme-POLIGLOTA',
+      'theme-FILM_MUZYKA', 'theme-NAUKA_TECHNIKA', 'theme-KUCHNIA_CODZIENNOSC', 'theme-ALL'
+    ];
     document.body.classList.remove(...themeClasses);
 
     let targetCat = catKey;
@@ -434,6 +594,9 @@ class WheelGame {
       else if (rawCat.includes('GEOGRAFIA')) targetCat = 'GEOGRAFIA';
       else if (rawCat.includes('JĘZYK') || rawCat.includes('JEZYK')) targetCat = 'JEZYK_POLSKI';
       else if (rawCat.includes('POLIGLOTA')) targetCat = 'POLIGLOTA';
+      else if (rawCat.includes('FILM') || rawCat.includes('MUZYKA')) targetCat = 'FILM_MUZYKA';
+      else if (rawCat.includes('NAUKA') || rawCat.includes('TECHN')) targetCat = 'NAUKA_TECHNIKA';
+      else if (rawCat.includes('KUCHNIA') || rawCat.includes('ŻYCIE')) targetCat = 'KUCHNIA_CODZIENNOSC';
     }
 
     const validTheme = targetCat || 'BOZE_NARODZENIE';
@@ -453,84 +616,352 @@ class WheelGame {
     }
   }
 
-  // --- ZARZĄDZANIE TIMEREM ODLICZAJĄCYM CZAS NA HASŁO ---
+  // --- ZARZĄDZANIE TIMERAMI (WYBÓR LITERY ORAZ ODGADNIĘCIE HASŁA) ---
+  getUrgentThreshold(duration) {
+    return duration <= 10 ? 3 : 5;
+  }
+
+  clearLocalTimerInterval() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+
+  markGameStarted() {
+    if (!this.isGameStarted) {
+      this.isGameStarted = true;
+      this.updateTeamCountButtonsUI();
+    }
+  }
+
+  updateTimerActionButtonsUI() {
+    const canOperate = !this.isRoundOver && (this.letterTimerEnabled || this.timerEnabled);
+    const isRunning = this.isTimerActive && !this.isTimerPaused && !this.isRoundOver;
+    const isPaused = this.isTimerActive && this.isTimerPaused && !this.isRoundOver;
+
+    const btnTopToggle = document.getElementById('btnTopTimerToggle');
+    if (btnTopToggle) {
+      btnTopToggle.disabled = !canOperate;
+      btnTopToggle.classList.toggle('is-running', isRunning);
+      btnTopToggle.classList.toggle('is-paused', isPaused);
+      if (isRunning) {
+        btnTopToggle.innerHTML = '⏸️ Pauza';
+      } else if (isPaused) {
+        btnTopToggle.innerHTML = '▶️ Wznów';
+      } else {
+        btnTopToggle.innerHTML = this.isRoundStarted ? '▶️ Start czasu' : '▶️ Start rundy';
+      }
+    }
+
+    const btnHostStart = document.getElementById('btnHostStartRound');
+    if (btnHostStart) {
+      btnHostStart.disabled = !canOperate;
+      btnHostStart.classList.toggle('is-running', isRunning);
+      btnHostStart.classList.toggle('is-paused', isPaused);
+      if (isRunning) {
+        btnHostStart.innerHTML = '⏸️ Pauza czasu';
+      } else if (isPaused) {
+        btnHostStart.innerHTML = '▶️ Wznów czas';
+      } else {
+        btnHostStart.innerHTML = this.isRoundStarted ? '▶️ Start czasu' : '▶️ Start rundy / czasu';
+      }
+    }
+
+    const btnHostToggle = document.getElementById('btnHostTimerToggle');
+    if (btnHostToggle) {
+      btnHostToggle.disabled = !canOperate;
+      btnHostToggle.classList.toggle('is-running', isRunning);
+      btnHostToggle.classList.toggle('is-paused', isPaused);
+      if (isRunning) {
+        btnHostToggle.innerHTML = '⏸️ Pauza';
+      } else if (isPaused) {
+        btnHostToggle.innerHTML = '▶️ Wznów';
+      } else {
+        btnHostToggle.innerHTML = '▶️ Start';
+      }
+    }
+
+    const btnWidgetToggle = document.getElementById('btnWidgetTimerToggle');
+    if (btnWidgetToggle) {
+      btnWidgetToggle.disabled = !canOperate;
+      btnWidgetToggle.classList.toggle('is-running', isRunning);
+      btnWidgetToggle.classList.toggle('is-paused', isPaused);
+      if (isRunning) {
+        btnWidgetToggle.textContent = '⏸️ Pauza';
+        btnWidgetToggle.title = 'Wstrzymaj odliczanie';
+      } else if (isPaused) {
+        btnWidgetToggle.textContent = '▶️ Wznów';
+        btnWidgetToggle.title = 'Wznów odliczanie';
+      } else {
+        btnWidgetToggle.textContent = '▶️ Start';
+        btnWidgetToggle.title = 'Uruchom odliczanie czasu';
+      }
+    }
+
+    const btnHostStop = document.getElementById('btnHostStopTimer');
+    if (btnHostStop) {
+      btnHostStop.disabled = false;
+    }
+    const btnWidgetStop = document.getElementById('btnWidgetStopTimer');
+    if (btnWidgetStop) {
+      btnWidgetStop.disabled = false;
+    }
+  }
+
+  // Jeden przycisk obsługujący Start -> Pauza -> Wznów
+  toggleStartPauseTimer() {
+    if (this.mode === 'board') return;
+    if (this.isRoundOver) {
+      this.showToast('Runda jest już zakończona. Kliknij "Następna runda", aby wczytać nowe hasło.', 'info', 3000);
+      return;
+    }
+    if (this.isTimerActive && !this.isTimerPaused) {
+      this.pauseCountdownTimer();
+    } else if (this.isTimerActive && this.isTimerPaused) {
+      this.resumeCountdownTimer();
+    } else {
+      this.startRoundOrTimer();
+    }
+  }
+
+  startRoundOrTimer() {
+    if (this.mode === 'board') return;
+    if (this.isRoundOver) {
+      this.showToast('Runda jest już zakończona. Kliknij "Następna runda", aby wczytać nowe hasło.', 'info', 3000);
+      return;
+    }
+    if (this.isTimerActive && this.isTimerPaused) {
+      this.resumeCountdownTimer();
+      return;
+    }
+
+    audioFX.init();
+    this.isRoundStarted = true;
+    this.markGameStarted();
+    this.consecutiveTimeouts = 0;
+
+    if (this.letterTimerEnabled && this.letterTimerDuration > 0) {
+      this.startCountdownTimer(this.letterTimerDuration, 'letter');
+    } else if (this.timerEnabled && this.timerDuration > 0) {
+      this.startCountdownTimer(this.timerDuration, 'phrase');
+    } else {
+      this.updateTimerControlsUI();
+      this.broadcastState();
+      this.showToast('Runda rozpoczęta (timery są wyłączone).', 'info', 2500);
+    }
+  }
+
+  togglePauseTimer() {
+    if (this.mode === 'board') return;
+    if (!this.isTimerActive || this.isRoundOver) {
+      this.showToast('Brak aktywnego odliczania do wstrzymania.', 'info', 2000);
+      return;
+    }
+    if (this.isTimerPaused) {
+      this.resumeCountdownTimer();
+    } else {
+      this.pauseCountdownTimer();
+    }
+  }
+
+  pauseCountdownTimer() {
+    if (!this.isTimerActive || this.isTimerPaused || this.isRoundOver) return;
+    this.clearLocalTimerInterval();
+    this.timerRunId++;
+    this.isTimerPaused = true;
+
+    if (this.timerWidget) {
+      this.timerWidget.classList.add('paused');
+      if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⏸️ Czas wstrzymany';
+    }
+
+    audioFX.playClick();
+    this.updateTimerActionButtonsUI();
+    this.showToast(`⏸️ Czas wstrzymany (${this.timerRemaining}s).`, 'info', 2200);
+    this.broadcastTimerEvent('TIMER_PAUSE', {
+      remaining: this.timerRemaining,
+      duration: this.activeTimerTotal,
+      mode: this.activeTimerMode || 'letter'
+    });
+  }
+
+  resumeCountdownTimer() {
+    if (!this.isTimerActive || !this.isTimerPaused || this.isRoundOver) return;
+    this.isTimerPaused = false;
+    const timerMode = this.activeTimerMode || 'letter';
+    const isUrgent = this.timerRemaining <= this.getUrgentThreshold(this.activeTimerTotal);
+
+    if (this.timerWidget) {
+      this.timerWidget.classList.remove('paused');
+      this.timerWidget.classList.toggle('urgent', isUrgent);
+      if (this.timerStatusLabel) {
+        this.timerStatusLabel.textContent = isUrgent
+          ? '⚠️ Kończy się czas'
+          : (timerMode === 'letter' ? '🔤 Wybierz literę' : '🔥 Czas na odgadnięcie');
+      }
+    }
+
+    audioFX.playClick();
+    this.updateTimerActionButtonsUI();
+    this.showToast(`▶️ Wznowiono odliczanie (${this.timerRemaining}s).`, 'info', 2000);
+    this.broadcastTimerEvent('TIMER_RESUME', {
+      remaining: this.timerRemaining,
+      duration: this.activeTimerTotal,
+      mode: timerMode
+    });
+
+    this.startTimerTickLoop(timerMode);
+  }
+
+  startTimerTickLoop(timerMode) {
+    this.clearLocalTimerInterval();
+    const runId = ++this.timerRunId;
+
+    this.timerInterval = setInterval(() => {
+      if (runId !== this.timerRunId || this.isTimerPaused || !this.isTimerActive || this.isRoundOver) {
+        this.clearLocalTimerInterval();
+        return;
+      }
+
+      this.timerRemaining--;
+
+      if (this.timerRemaining <= 0) {
+        this.handleTimerExpired();
+      } else {
+        this.updateTimerUI(this.timerRemaining, this.activeTimerTotal);
+        const isUrgent = this.timerRemaining <= this.getUrgentThreshold(this.activeTimerTotal);
+        if (isUrgent && this.timerWidget) {
+          this.timerWidget.classList.add('urgent');
+          if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⚠️ Kończy się czas';
+        }
+        audioFX.playTick(isUrgent);
+        this.broadcastTimerEvent('TIMER_TICK', {
+          remaining: this.timerRemaining,
+          duration: this.activeTimerTotal,
+          mode: timerMode
+        });
+      }
+    }, 1000);
+  }
+
+  applyTimerStandbyUI() {
+    if (!this.timerWidget) return;
+    const anyEnabled = this.letterTimerEnabled || this.timerEnabled;
+    this.timerWidget.classList.remove('active', 'urgent', 'mode-letter', 'paused');
+
+    if (anyEnabled && !this.isRoundOver) {
+      this.timerWidget.classList.add('visible', 'standby');
+      if (this.letterTimerEnabled) {
+        if (this.timerTitleEl) this.timerTitleEl.textContent = 'CZAS NA WYBÓR LITERY';
+        this.updateTimerUI(this.letterTimerDuration, this.letterTimerDuration);
+        if (this.timerStatusLabel) {
+          this.timerStatusLabel.textContent = this.isRoundStarted ? '🔤 Gotowy na wybór litery' : '⏸️ Kliknij Start rundy';
+        }
+      } else {
+        if (this.timerTitleEl) this.timerTitleEl.textContent = 'CZAS NA ODGADNIĘCIE HASŁA';
+        this.updateTimerUI(this.timerDuration, this.timerDuration);
+        if (this.timerStatusLabel) {
+          this.timerStatusLabel.textContent = this.isRoundStarted ? '⏱️ Po odsłonięciu liter' : '⏸️ Kliknij Start rundy';
+        }
+      }
+    } else {
+      this.timerWidget.classList.remove('visible', 'standby');
+    }
+  }
+
   updateTimerControlsUI() {
+    const letterCheckbox = document.getElementById('letterTimerEnabledCheckbox');
+    if (letterCheckbox && letterCheckbox.checked !== this.letterTimerEnabled) {
+      letterCheckbox.checked = this.letterTimerEnabled;
+    }
+
+    const letterInput = document.getElementById('letterTimerDurationInput');
+    if (letterInput && letterInput !== document.activeElement && parseInt(letterInput.value, 10) !== this.letterTimerDuration) {
+      letterInput.value = this.letterTimerDuration;
+    }
+
     const timerCheckbox = document.getElementById('timerEnabledCheckbox');
     if (timerCheckbox && timerCheckbox.checked !== this.timerEnabled) {
       timerCheckbox.checked = this.timerEnabled;
     }
 
     const timerInput = document.getElementById('timerDurationInput');
-    if (timerInput && parseInt(timerInput.value, 10) !== this.timerDuration) {
+    if (timerInput && timerInput !== document.activeElement && parseInt(timerInput.value, 10) !== this.timerDuration) {
       timerInput.value = this.timerDuration;
     }
 
     const btnQuick = document.getElementById('btnToggleTimerQuick');
     if (btnQuick) {
-      btnQuick.innerHTML = this.timerEnabled ? `⏱️ Timer: ${this.timerDuration}s (Wł.)` : '⏱️ Timer: Wył.';
-      btnQuick.style.borderColor = this.timerEnabled ? 'var(--neon-blue)' : '';
-      btnQuick.style.color = this.timerEnabled ? '#fff' : '#94a3b8';
+      const anyEnabled = this.letterTimerEnabled || this.timerEnabled;
+      if (this.letterTimerEnabled && this.timerEnabled) {
+        btnQuick.innerHTML = `⏱️ Czas: ${this.letterTimerDuration}s / ${this.timerDuration}s`;
+      } else if (this.letterTimerEnabled) {
+        btnQuick.innerHTML = `🔤 Litera: ${this.letterTimerDuration}s`;
+      } else if (this.timerEnabled) {
+        btnQuick.innerHTML = `💡 Hasło: ${this.timerDuration}s`;
+      } else {
+        btnQuick.innerHTML = '⏱️ Timer: Wył.';
+      }
+      btnQuick.style.borderColor = anyEnabled ? 'var(--neon-blue)' : '';
+      btnQuick.style.color = anyEnabled ? '#fff' : '#94a3b8';
     }
 
-    if (this.timerWidget) {
-      if (this.timerEnabled && !this.isRoundOver) {
-        this.timerWidget.classList.add('visible');
-        if (!this.isTimerActive) {
-          this.timerWidget.classList.remove('active', 'urgent');
-          this.timerWidget.classList.add('standby');
-          this.updateTimerUI(this.timerDuration, this.timerDuration);
-          if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⏱️ Po odsłonięciu liter';
-        }
-      } else {
-        this.timerWidget.classList.remove('visible', 'active', 'urgent', 'standby');
-      }
+    if (this.timerWidget && !this.isTimerActive) {
+      this.applyTimerStandbyUI();
     }
+    this.updateTimerActionButtonsUI();
   }
 
-  startCountdownTimer(seconds, isFullPhraseSolve = false) {
-    if (this.isRoundOver) return;
-    this.stopCountdownTimer(false);
+  startCountdownTimer(seconds, mode = 'phrase') {
+    if (this.isRoundOver || (this.mode === 'board' && this.hasHostWindow)) return;
+    this.clearLocalTimerInterval();
+    this.timerRunId++;
 
-    const dur = parseInt(seconds, 10) || this.timerDuration || 15;
-    this.timerDuration = dur;
+    const timerMode = mode === 'letter' ? 'letter' : 'phrase';
+    const fallbackDur = timerMode === 'letter' ? (this.letterTimerDuration || 10) : (this.timerDuration || 15);
+    const dur = parseInt(seconds, 10) || fallbackDur;
+
+    this.isRoundStarted = true;
+    this.markGameStarted();
+    this.activeTimerMode = timerMode;
+    this.activeTimerTotal = dur;
     this.timerRemaining = dur;
     this.isTimerActive = true;
+    this.isTimerPaused = false;
 
-    this.updateTimerUI(this.timerRemaining, this.timerDuration);
+    this.updateTimerUI(this.timerRemaining, this.activeTimerTotal);
 
     if (this.timerWidget) {
-      this.timerWidget.classList.remove('urgent', 'standby');
+      this.timerWidget.classList.remove('urgent', 'standby', 'mode-letter', 'paused');
       this.timerWidget.classList.add('visible', 'active');
+      if (timerMode === 'letter') {
+        this.timerWidget.classList.add('mode-letter');
+      }
+      if (this.timerTitleEl) {
+        this.timerTitleEl.textContent = timerMode === 'letter' ? 'CZAS NA WYBÓR LITERY' : 'CZAS NA ODGADNIĘCIE HASŁA';
+      }
       if (this.timerStatusLabel) {
-        this.timerStatusLabel.textContent = isFullPhraseSolve ? '🔥 Odgadnij hasło' : '🔥 Czas na odgadnięcie';
+        this.timerStatusLabel.textContent = timerMode === 'letter' ? '🔤 Wybierz literę' : '🔥 Czas na odgadnięcie';
       }
     }
 
-    if (isFullPhraseSolve) {
-      this.showToast(`🔔 Wszystkie litery odkryte! Masz ${this.timerRemaining}s na odgadnięcie całego hasła!`, 'info', 4500);
+    this.updateTimerActionButtonsUI();
+
+    if (timerMode === 'letter') {
+      this.showToast(`🔤 ${this.teams[this.activeTeamIndex].name}: ${this.timerRemaining}s na wybór litery!`, 'info', 2200);
     } else {
       this.showToast(`⏱️ Czas na odgadnięcie hasła: ${this.timerRemaining}s`, 'info', 2500);
     }
 
     audioFX.playTick(false);
-    this.broadcastTimerEvent('TIMER_START', { remaining: this.timerRemaining, duration: this.timerDuration, isFullPhraseSolve });
+    this.broadcastTimerEvent('TIMER_START', {
+      remaining: this.timerRemaining,
+      duration: this.activeTimerTotal,
+      mode: timerMode
+    });
 
-    this.timerInterval = setInterval(() => {
-      this.timerRemaining--;
-
-      if (this.timerRemaining <= 0) {
-        this.handleTimerExpired();
-      } else {
-        this.updateTimerUI(this.timerRemaining, this.timerDuration);
-        const isUrgent = this.timerRemaining <= 5;
-        if (isUrgent && this.timerWidget) {
-          this.timerWidget.classList.add('urgent');
-          if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⚠️ Kończy się czas';
-        }
-        audioFX.playTick(isUrgent);
-        this.broadcastTimerEvent('TIMER_TICK', { remaining: this.timerRemaining, duration: this.timerDuration });
-      }
-    }, 1000);
+    this.startTimerTickLoop(timerMode);
   }
 
   updateTimerUI(remaining, total) {
@@ -544,42 +975,54 @@ class WheelGame {
   }
 
   stopCountdownTimer(manual = false) {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
+    this.clearLocalTimerInterval();
+    this.timerRunId++;
     this.isTimerActive = false;
+    this.isTimerPaused = false;
+    this.activeTimerMode = null;
 
-    if (this.timerWidget) {
-      this.timerWidget.classList.remove('active', 'urgent');
-      if (this.timerEnabled && !this.isRoundOver) {
-        this.timerWidget.classList.add('visible', 'standby');
-        this.updateTimerUI(this.timerDuration, this.timerDuration);
-        if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⏱️ Po odsłonięciu liter';
-      } else {
-        this.timerWidget.classList.remove('visible', 'standby');
-      }
-    }
+    this.applyTimerStandbyUI();
+    this.updateTimerActionButtonsUI();
 
     if (manual) {
       this.showToast('Zatrzymano odliczanie czasu.', 'info', 2000);
     }
 
-    this.broadcastTimerEvent('TIMER_STOP', {});
+    if (this.mode !== 'board') {
+      this.broadcastTimerEvent('TIMER_STOP', {});
+    }
   }
 
   handleTimerExpired() {
-    this.stopCountdownTimer(false);
+    const expiredMode = this.activeTimerMode || 'phrase';
+    this.clearLocalTimerInterval();
+    this.timerRunId++;
+    this.isTimerActive = false;
+    this.isTimerPaused = false;
+    this.activeTimerMode = null;
+
     audioFX.playTimeUp();
     this.closeSolveModal();
+    this.consecutiveTimeouts++;
 
-    if (this.timerWidget && this.timerStatusLabel) {
-      this.timerStatusLabel.textContent = '❌ Czas minął';
+    if (this.timerWidget) {
+      this.timerWidget.classList.remove('active', 'urgent', 'mode-letter', 'paused');
+      if (this.timerStatusLabel) {
+        this.timerStatusLabel.textContent = '❌ Czas minął';
+      }
     }
+    this.updateTimerActionButtonsUI();
 
-    this.showToast(`⏰ Czas minął! Drużyna ${this.teams[this.activeTeamIndex].name} nie podała hasła w wyznaczonym czasie!`, 'error', 4500);
-    this.passTurn(false);
-    this.broadcastTimerEvent('TIMER_EXPIRED', {});
+    const activeName = this.teams[this.activeTeamIndex].name;
+    const reasonText = expiredMode === 'letter'
+      ? `nie wybrała litery w wyznaczonym czasie`
+      : `nie podała hasła w wyznaczonym czasie`;
+
+    this.showToast(`⏰ Czas minął! Drużyna ${activeName} ${reasonText}!`, 'error', 4000);
+    this.broadcastTimerEvent('TIMER_EXPIRED', { mode: expiredMode });
+
+    const shouldContinueTimer = this.consecutiveTimeouts < this.teams.length;
+    this.passTurn(false, shouldContinueTimer);
   }
 
   broadcastTimerEvent(type, payload) {
@@ -601,6 +1044,8 @@ class WheelGame {
     audioFX.playClick();
     this.stopCountdownTimer(false);
     this.currentRound = 1;
+    this.isGameStarted = false;
+    this.usedPhrases.clear();
     this.teams.forEach(t => {
       t.score = 0;
       t.wins = 0;
@@ -610,11 +1055,12 @@ class WheelGame {
     this.closeResetModal();
     this.gameOverModal.classList.remove('active');
 
-    this.loadNewPhrase(null);
+    this.loadNewPhrase(null, true);
     this.updateTeamsUI();
+    this.updateTeamCountButtonsUI();
     this.updateRoundInfoUI();
 
-    this.showToast('Gra została pomyślnie zresetowana! Runda 1 / 5.', 'info', 4000);
+    this.showToast(`Gra zresetowana! Runda 1 / ${this.maxRounds} gotowa — kliknij "Start rundy", aby rozpocząć czas.`, 'info', 4000);
     this.broadcastState();
   }
 
@@ -712,27 +1158,44 @@ class WheelGame {
     return grid;
   }
 
-  // Wczytanie nowego hasła i wygenerowanie planszy
+  // Wczytanie nowego hasła i wygenerowanie planszy (czas NIE rusza automatycznie — czeka na Start rundy)
   loadNewPhrase(indexOrRandom = null, shouldBroadcast = true) {
+    this.roundSessionId++;
+    this.isRoundStarted = false;
+    this.isRoundOver = false;
+    this.isAnimating = false;
+    this.consecutiveTimeouts = 0;
     this.stopCountdownTimer(false);
 
     if (typeof indexOrRandom === 'number') {
       this.currentPhraseIndex = indexOrRandom % this.phrases.length;
     } else {
-      let nextIdx;
-      if (this.phrases.length > 1) {
-        let attempts = 0;
-        do {
-          nextIdx = Math.floor(Math.random() * this.phrases.length);
-          attempts++;
-        } while (nextIdx === this.currentPhraseIndex && attempts < 15);
-      } else {
-        nextIdx = 0;
+      // Wybieraj wyłącznie nieużyte jeszcze hasła w bieżącej rozgrywce (bez powtórek przy 20 rundach)
+      let availableIndices = [];
+      for (let i = 0; i < this.phrases.length; i++) {
+        if (!this.usedPhrases.has(this.phrases[i].phrase)) {
+          availableIndices.push(i);
+        }
       }
-      this.currentPhraseIndex = nextIdx;
+
+      if (availableIndices.length === 0) {
+        // Wszystkie hasła z tej kategorii zostały już użyte — wyczyść historię dla tej puli
+        this.phrases.forEach(p => this.usedPhrases.delete(p.phrase));
+        for (let i = 0; i < this.phrases.length; i++) {
+          if (i !== this.currentPhraseIndex || this.phrases.length === 1) {
+            availableIndices.push(i);
+          }
+        }
+      }
+
+      const pick = Math.floor(Math.random() * availableIndices.length);
+      this.currentPhraseIndex = availableIndices[pick];
     }
 
     this.currentPhraseObj = this.phrases[this.currentPhraseIndex];
+    if (this.currentPhraseObj && this.currentPhraseObj.phrase) {
+      this.usedPhrases.add(this.currentPhraseObj.phrase);
+    }
     this.guessedLetters.clear();
     this.isAnimating = false;
     this.isRoundOver = false;
@@ -763,7 +1226,7 @@ class WheelGame {
 
     this.updateRoundInfoUI();
     this.updateTimerControlsUI();
-    this.showToast(`Runda ${this.currentRound} / ${this.maxRounds} rozpoczęta! Kategoria: ${this.currentPhraseObj.category}`, 'info');
+    this.showToast(`Runda ${this.currentRound} / ${this.maxRounds} gotowa! Kategoria: ${this.currentPhraseObj.category}. Kliknij "Start rundy".`, 'info');
 
     if (shouldBroadcast && this.mode !== 'board') {
       this.broadcastState();
@@ -815,7 +1278,19 @@ class WheelGame {
   async handleLetterSelect(letter) {
     if (this.isAnimating || this.isRoundOver) return;
 
+    // Na ekranie TV/Rzutnik połączonym z oknem administratora delegujemy kliknięcie do administratora
+    // (jeden główny zegar, jeden dźwięk i pełna synchronizacja obu ekranów)
+    if (this.mode === 'board' && this.hasHostWindow && this.channel) {
+      this.channel.postMessage({ type: 'BOARD_SELECT_LETTER', letter });
+      return;
+    }
+
+    const sessionId = this.roundSessionId;
+    this.isRoundStarted = true;
+    this.markGameStarted();
+
     // Zatrzymujemy timer odliczania na czas animacji odsłaniania liter
+    this.consecutiveTimeouts = 0;
     this.stopCountdownTimer(false);
     audioFX.init();
 
@@ -824,7 +1299,6 @@ class WheelGame {
       audioFX.playAlreadyPicked();
       this.showToast(`Litera "${letter}" została już wcześniej wybrana! Tracisz kolejkę.`, 'error');
       this.passTurn(false);
-      this.broadcastState();
       return;
     }
 
@@ -843,7 +1317,6 @@ class WheelGame {
       audioFX.playWrong();
       this.showToast(`Niestety, w haśle nie ma litery "${letter}"! Następna drużyna.`, 'error');
       this.passTurn(false);
-      this.broadcastState();
       return;
     }
 
@@ -864,18 +1337,21 @@ class WheelGame {
       tile.classList.remove('hidden-letter');
       tile.classList.add('highlighted');
     });
+    if (this.channel && this.mode !== 'board') {
+      this.channel.postMessage({ type: 'LETTER_HIGHLIGHT', letter });
+    }
 
     this.showToast(`Trafienie! Litera "${letter}" występuje ${occurrences} raz(y)!`, 'success');
 
     // KROK B: Sekwencyjne obracanie kafelków z dźwiękiem gongu/dingu
     await this.wait(650);
-    if (this.isRoundOver) {
+    if (this.isRoundOver || sessionId !== this.roundSessionId) {
       this.isAnimating = false;
       return;
     }
 
     for (let i = 0; i < matchingTiles.length; i++) {
-      if (this.isRoundOver) {
+      if (this.isRoundOver || sessionId !== this.roundSessionId) {
         this.isAnimating = false;
         return;
       }
@@ -883,12 +1359,15 @@ class WheelGame {
       tile.classList.remove('highlighted');
       tile.classList.add('revealed');
       tile.querySelector('.tile-inner').innerHTML = `<span class="tile-letter">${letter}</span>`;
+      if (this.channel && this.mode !== 'board') {
+        this.channel.postMessage({ type: 'LETTER_REVEAL_TILE', letter, index: i });
+      }
       audioFX.playReveal(i);
       this.revealedLetterCount++;
       await this.wait(350);
     }
 
-    if (this.isRoundOver) {
+    if (this.isRoundOver || sessionId !== this.roundSessionId) {
       this.isAnimating = false;
       return;
     }
@@ -914,10 +1393,13 @@ class WheelGame {
       this.updateTeamsUI();
       this.finishRoundWithVictory(`Brawo! Całe hasło odsłonięte przez: ${this.teams[this.activeTeamIndex].name}! (+${bonus.toLocaleString('pl-PL')} pkt premii)`);
     } else {
-      // W haśle są jeszcze zakryte litery - po odsłonięciu płytki włącza się timer na odgadnięcie hasła
+      // W haśle są jeszcze zakryte litery - włącza się timer na odgadnięcie hasła (lub na wybór kolejnej litery)
       if (this.timerEnabled && this.timerDuration > 0) {
-        this.startCountdownTimer(this.timerDuration, false);
+        this.startCountdownTimer(this.timerDuration, 'phrase');
         this.showToast(`Trafienie! Litera "${letter}" x${occurrences} (+${pointsGained} pkt). Czas na odgadnięcie hasła: ${this.timerDuration}s!`, 'success', 3500);
+      } else if (this.letterTimerEnabled && this.letterTimerDuration > 0) {
+        this.startCountdownTimer(this.letterTimerDuration, 'letter');
+        this.showToast(`${this.teams[this.activeTeamIndex].name} zdobywa +${pointsGained} pkt! Masz ${this.letterTimerDuration}s na kolejną literę.`, 'success', 3000);
       } else {
         this.showToast(`${this.teams[this.activeTeamIndex].name} zdobywa +${pointsGained} pkt i zachowuje ruch!`, 'success');
       }
@@ -925,8 +1407,17 @@ class WheelGame {
   }
 
   // Zmiana kolejki na kolejną drużynę
-  passTurn(manual = false) {
+  passTurn(manual = false, autoStartLetterTimer = true) {
     if (this.isAnimating || this.isRoundOver) return;
+
+    if (this.mode === 'board' && manual && this.hasHostWindow && this.channel) {
+      this.channel.postMessage({ type: 'BOARD_PASS_TURN' });
+      return;
+    }
+
+    if (manual) {
+      this.consecutiveTimeouts = 0;
+    }
 
     if (this.isTimerActive) {
       this.stopCountdownTimer(false);
@@ -940,10 +1431,19 @@ class WheelGame {
     this.activeTeamIndex = (this.activeTeamIndex + 1) % this.teams.length;
     this.updateTeamsUI();
     this.broadcastState();
+
+    if (this.isRoundStarted && autoStartLetterTimer && this.letterTimerEnabled && this.letterTimerDuration > 0 && !this.isRoundOver && this.mode !== 'board') {
+      this.startCountdownTimer(this.letterTimerDuration, 'letter');
+    }
   }
 
-  // Zmiana liczby drużyn (2-5)
+  // Zmiana liczby drużyn (2-5) — dostępna tylko przed rozpoczęciem rozgrywki (do czasu resetu)
   setTeamCount(newCount) {
+    if (this.isGameStarted) {
+      this.showToast('🔒 Nie można zmienić liczby drużyn po rozpoczęciu gry. Zresetuj grę, aby zmienić liczbę drużyn.', 'error', 3500);
+      return;
+    }
+
     const count = Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, parseInt(newCount, 10) || 3));
     if (count === this.teams.length) return;
 
@@ -986,7 +1486,12 @@ class WheelGame {
     this.hostTeamCountSelector.querySelectorAll('.btn-team-count').forEach(btn => {
       const btnCount = parseInt(btn.dataset.count, 10);
       btn.classList.toggle('active', btnCount === this.teams.length);
+      btn.disabled = !!this.isGameStarted;
     });
+    const lockHint = document.getElementById('hostTeamCountLockHint');
+    if (lockHint) {
+      lockHint.style.display = this.isGameStarted ? 'block' : 'none';
+    }
   }
 
   renderTeamsPodium() {
@@ -1125,11 +1630,23 @@ class WheelGame {
 
     if (!guess) return;
 
+    if (this.mode === 'board' && this.hasHostWindow && this.channel) {
+      this.channel.postMessage({ type: 'BOARD_SOLVE_SUBMIT', guess });
+      return;
+    }
+
+    this.processSolveGuess(guess);
+  }
+
+  processSolveGuess(guess) {
+    if (!guess || this.isRoundOver) return;
+
     const target = this.currentPhraseObj.phrase.toUpperCase().replace(/\s+/g, ' ');
     const normalizedGuess = guess.replace(/\s+/g, ' ');
 
     if (normalizedGuess === target) {
       // Prawidłowe odgadnięcie! Natychmiast zatrzymujemy czas i odsłaniamy hasło
+      this.markGameStarted();
       this.isRoundOver = true;
       this.isAnimating = false;
       this.stopCountdownTimer(false);
@@ -1145,17 +1662,17 @@ class WheelGame {
       this.triggerBoardShakeError();
       const activeTeam = this.teams[this.activeTeamIndex];
       this.showToast(`Niestety, to nie jest poprawne hasło! Drużyna ${activeTeam.name} traci ruch.`, 'error', 4500);
-      this.passTurn(false);
       if (this.channel) {
         this.channel.postMessage({ type: 'WRONG_PHRASE', teamName: activeTeam.name });
       }
-      this.broadcastState();
+      this.passTurn(false);
     }
   }
 
   // Akceptacja hasła bezpośrednio przez prowadzącego
   hostAcceptSolve() {
     if (this.isRoundOver) return;
+    this.markGameStarted();
     this.isRoundOver = true;
     this.isAnimating = false;
     this.stopCountdownTimer(false);
@@ -1174,11 +1691,10 @@ class WheelGame {
     this.triggerBoardShakeError();
     const activeTeam = this.teams[this.activeTeamIndex];
     this.showToast(`❌ Błędnie podane hasło przez: ${activeTeam.name}! Następna drużyna.`, 'error', 4500);
-    this.passTurn(false);
     if (this.channel) {
       this.channel.postMessage({ type: 'WRONG_PHRASE', teamName: activeTeam.name });
     }
-    this.broadcastState();
+    this.passTurn(false);
   }
 
   // Efekt wstrząsu tablicy i czerwonego rozbłysku przy błędzie
@@ -1233,6 +1749,12 @@ class WheelGame {
     const container = document.getElementById('finalPodiumContainer');
     if (!container) return;
 
+    const subtitle = document.getElementById('finalResultsSubtitle');
+    if (subtitle) {
+      const roundsLabel = this.maxRounds === 1 ? '1 rundy' : `${this.maxRounds} rund`;
+      subtitle.textContent = `Po rozegraniu ${roundsLabel} zmagań oto klasyfikacja końcowa:`;
+    }
+
     container.innerHTML = '';
     const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
 
@@ -1266,7 +1788,7 @@ class WheelGame {
       this.currentRound = 1;
     }
 
-    this.loadNewPhrase(null);
+    this.loadNewPhrase(null, true);
     this.updateRoundInfoUI();
   }
 
@@ -1294,8 +1816,8 @@ class WheelGame {
     });
 
     document.getElementById('customPhraseInput').value = '';
-    this.loadNewPhrase(0);
-    this.showToast('Pomyślnie załadowano nowe hasło prowadzącego!', 'success');
+    this.loadNewPhrase(0, true);
+    this.showToast('Pomyślnie załadowano nowe hasło prowadzącego! Kliknij "Start rundy", aby uruchomić czas.', 'success');
   }
 
   // Narzędzie Toast
@@ -1348,9 +1870,13 @@ class WheelGame {
       teams: this.teams,
       activeTeamIndex: this.activeTeamIndex,
       isRoundOver: this.isRoundOver,
+      isRoundStarted: this.isRoundStarted,
+      isGameStarted: this.isGameStarted,
       currentRound: this.currentRound,
       maxRounds: this.maxRounds,
       selectedCategory: this.selectedCategory,
+      letterTimerEnabled: this.letterTimerEnabled,
+      letterTimerDuration: this.letterTimerDuration,
       timerEnabled: this.timerEnabled,
       timerDuration: this.timerDuration
     };
@@ -1378,54 +1904,168 @@ class WheelGame {
       return;
     }
 
-    // Synchronizacja zdarzeń timera na ekranie TV/rzutnika
+    // Akcje przesyłane z ekranu TV/Rzutnik do okna administratora (jedno źródło prawdy i jeden zegar)
+    if (data.type === 'BOARD_SELECT_LETTER') {
+      if (this.mode !== 'board' && data.letter) {
+        this.handleLetterSelect(data.letter);
+      }
+      return;
+    }
+
+    if (data.type === 'BOARD_PASS_TURN') {
+      if (this.mode !== 'board') {
+        this.passTurn(true);
+      }
+      return;
+    }
+
+    if (data.type === 'BOARD_SOLVE_SUBMIT') {
+      if (this.mode !== 'board' && data.guess) {
+        this.processSolveGuess(data.guess);
+      }
+      return;
+    }
+
+    // Każdy komunikat ze strony administratora oznacza obecność aktywnego okna głównego
+    if (this.mode === 'board') {
+      this.hasHostWindow = true;
+    }
+
+    // Animacja podświetlenia i odsłaniania pojedynczych kafelków na żywo na ekranie TV
+    if (data.type === 'LETTER_HIGHLIGHT') {
+      if (data.letter) {
+        this.guessedLetters.add(data.letter);
+        const btn = document.getElementById(`btnLetter_${data.letter}`);
+        if (btn) btn.classList.add('status-hit');
+        document.querySelectorAll(`.board-tile[data-char="${data.letter}"]`).forEach(tile => {
+          tile.classList.remove('hidden-letter');
+          tile.classList.add('highlighted');
+        });
+      }
+      return;
+    }
+
+    if (data.type === 'LETTER_REVEAL_TILE') {
+      if (data.letter && typeof data.index === 'number') {
+        const matching = document.querySelectorAll(`.board-tile[data-char="${data.letter}"]`);
+        const tile = matching[data.index];
+        if (tile) {
+          tile.classList.remove('hidden-letter', 'highlighted');
+          tile.classList.add('revealed');
+          tile.querySelector('.tile-inner').innerHTML = `<span class="tile-letter">${data.letter}</span>`;
+        }
+      }
+      return;
+    }
+
+    // Synchronizacja zdarzeń timera na ekranie TV/rzutnika (nigdy nie uruchamia lokalnego setInterval)
     if (data.type === 'TIMER_START') {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
       if (this.isRoundOver) return;
+      const timerMode = data.mode === 'letter' ? 'letter' : 'phrase';
       this.isTimerActive = true;
+      this.isTimerPaused = false;
+      this.activeTimerMode = timerMode;
+      this.activeTimerTotal = data.duration;
+      this.timerRemaining = data.remaining;
       if (this.timerWidget) {
-        this.timerWidget.classList.remove('urgent', 'standby');
+        this.timerWidget.classList.remove('urgent', 'standby', 'mode-letter', 'paused');
         this.timerWidget.classList.add('visible', 'active');
+        if (timerMode === 'letter') {
+          this.timerWidget.classList.add('mode-letter');
+        }
+        if (this.timerTitleEl) {
+          this.timerTitleEl.textContent = timerMode === 'letter' ? 'CZAS NA WYBÓR LITERY' : 'CZAS NA ODGADNIĘCIE HASŁA';
+        }
         if (this.timerStatusLabel) {
-          this.timerStatusLabel.textContent = data.isFullPhraseSolve ? '🔥 Odgadnij hasło' : '🔥 Czas na odgadnięcie';
+          this.timerStatusLabel.textContent = timerMode === 'letter' ? '🔤 Wybierz literę' : '🔥 Czas na odgadnięcie';
         }
       }
       this.updateTimerUI(data.remaining, data.duration);
-      audioFX.playTick(false);
+      this.updateTimerActionButtonsUI();
       return;
     }
 
     if (data.type === 'TIMER_TICK') {
+      this.clearLocalTimerInterval();
       if (this.isRoundOver) return;
+      this.timerRemaining = data.remaining;
+      this.activeTimerTotal = data.duration;
       this.updateTimerUI(data.remaining, data.duration);
-      if (data.remaining <= 5 && this.timerWidget) {
+      const isUrgent = data.remaining <= this.getUrgentThreshold(data.duration);
+      if (isUrgent && this.timerWidget) {
         this.timerWidget.classList.add('urgent');
         if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⚠️ Kończy się czas';
       }
-      audioFX.playTick(data.remaining <= 5);
+      return;
+    }
+
+    if (data.type === 'TIMER_PAUSE') {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
+      this.isTimerActive = true;
+      this.isTimerPaused = true;
+      this.timerRemaining = data.remaining;
+      this.activeTimerTotal = data.duration;
+      if (this.timerWidget) {
+        this.timerWidget.classList.add('visible', 'active', 'paused');
+        if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⏸️ Czas wstrzymany';
+      }
+      this.updateTimerUI(data.remaining, data.duration);
+      this.updateTimerActionButtonsUI();
+      return;
+    }
+
+    if (data.type === 'TIMER_RESUME') {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
+      if (this.isRoundOver) return;
+      const timerMode = data.mode === 'letter' ? 'letter' : 'phrase';
+      const isUrgent = data.remaining <= this.getUrgentThreshold(data.duration);
+      this.isTimerActive = true;
+      this.isTimerPaused = false;
+      this.activeTimerMode = timerMode;
+      this.timerRemaining = data.remaining;
+      this.activeTimerTotal = data.duration;
+      if (this.timerWidget) {
+        this.timerWidget.classList.remove('paused', 'standby');
+        this.timerWidget.classList.add('visible', 'active');
+        this.timerWidget.classList.toggle('mode-letter', timerMode === 'letter');
+        this.timerWidget.classList.toggle('urgent', isUrgent);
+        if (this.timerStatusLabel) {
+          this.timerStatusLabel.textContent = isUrgent
+            ? '⚠️ Kończy się czas'
+            : (timerMode === 'letter' ? '🔤 Wybierz literę' : '🔥 Czas na odgadnięcie');
+        }
+      }
+      this.updateTimerUI(data.remaining, data.duration);
+      this.updateTimerActionButtonsUI();
       return;
     }
 
     if (data.type === 'TIMER_STOP') {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
       this.isTimerActive = false;
-      if (this.timerWidget) {
-        this.timerWidget.classList.remove('active', 'urgent');
-        if (this.timerEnabled && !this.isRoundOver) {
-          this.timerWidget.classList.add('visible', 'standby');
-          this.updateTimerUI(this.timerDuration, this.timerDuration);
-          if (this.timerStatusLabel) this.timerStatusLabel.textContent = '⏱️ Po odsłonięciu liter';
-        } else {
-          this.timerWidget.classList.remove('visible', 'standby');
-        }
-      }
+      this.isTimerPaused = false;
+      this.activeTimerMode = null;
+      this.applyTimerStandbyUI();
+      this.updateTimerActionButtonsUI();
       return;
     }
 
     if (data.type === 'TIMER_EXPIRED') {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
+      this.isTimerActive = false;
+      this.isTimerPaused = false;
+      this.activeTimerMode = null;
       if (this.timerWidget) {
-        this.timerWidget.classList.remove('active', 'urgent');
+        this.timerWidget.classList.remove('active', 'urgent', 'mode-letter', 'paused');
         if (this.timerStatusLabel) this.timerStatusLabel.textContent = '❌ Czas minął';
       }
-      audioFX.playTimeUp();
+      this.updateTimerActionButtonsUI();
       return;
     }
 
@@ -1435,7 +2075,6 @@ class WheelGame {
     }
 
     if (data.type === 'WRONG_PHRASE') {
-      audioFX.playWrongPhrase();
       this.triggerBoardShakeError();
       const teamLabel = data.teamName ? ` (${data.teamName})` : '';
       this.showToast(`❌ Błędnie podane hasło${teamLabel}!`, 'error', 4500);
@@ -1451,17 +2090,34 @@ class WheelGame {
     }
     this.activeTeamIndex = Math.min(state.activeTeamIndex || 0, this.teams.length - 1);
     this.isRoundOver = !!state.isRoundOver;
+    if (typeof state.isRoundStarted === 'boolean') {
+      this.isRoundStarted = state.isRoundStarted;
+    }
+    if (typeof state.isGameStarted === 'boolean') {
+      this.isGameStarted = state.isGameStarted;
+      this.updateTeamCountButtonsUI();
+    }
     this.currentRound = state.currentRound;
     this.maxRounds = state.maxRounds;
 
     if (this.isRoundOver) {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
       this.isTimerActive = false;
+      this.isTimerPaused = false;
+      this.activeTimerMode = null;
     }
 
     if (!this.isRoundOver && this.gameOverModal) {
       this.gameOverModal.classList.remove('active');
     }
 
+    if (typeof state.letterTimerEnabled === 'boolean') {
+      this.letterTimerEnabled = state.letterTimerEnabled;
+    }
+    if (state.letterTimerDuration) {
+      this.letterTimerDuration = state.letterTimerDuration;
+    }
     if (typeof state.timerEnabled === 'boolean') {
       this.timerEnabled = state.timerEnabled;
     }
@@ -1495,12 +2151,19 @@ class WheelGame {
 
     // Jeśli hasło uległo zmianie lub runda została zresetowana (wyczyszczone litery)
     if (phraseChanged || hasRemovedLetters) {
+      this.clearLocalTimerInterval();
+      this.timerRunId++;
+      this.isTimerActive = false;
+      this.isTimerPaused = false;
+      this.activeTimerMode = null;
       this.currentPhraseObj = state.phraseObj;
       this.categoryEl.textContent = this.currentPhraseObj.category;
       this.guessedLetters = incomingSet;
       this.applyThemeForCategory(this.selectedCategory);
       this.renderBoard();
       this.syncKeyboardUI();
+      this.applyTimerStandbyUI();
+      this.updateTimerActionButtonsUI();
     } else {
       // Zaktualizuj nowo wybrane litery na planszy
       incomingGuessed.forEach(l => {

@@ -26,8 +26,11 @@
     </div>
 
     <div class="header-controls">
-      <button id="btnToggleTimerQuick" class="btn-header" title="Włącz lub wyłącz odliczanie czasu po odsłonięciu ostatniej litery">
-        ⏱️ Timer: 15s (Wł.)
+      <button id="btnTopTimerToggle" class="btn-header btn-header-start" title="Rozpocznij rundę, wstrzymaj lub wznów odliczanie czasu">
+        ▶️ Start rundy
+      </button>
+      <button id="btnToggleTimerQuick" class="btn-header" title="Włącz lub wyłącz odliczanie czasu (wybór litery i odgadnięcie hasła)">
+        ⏱️ Czas: 10s / 15s
       </button>
       <button id="btnTopResetGame" class="btn-header" title="Zresetuj całą grę od nowa">
         🔄 Reset
@@ -115,16 +118,20 @@
     <div class="timer-box">
       <div class="timer-header-row">
         <span class="timer-icon">⏱️</span>
-        <span class="timer-title">CZAS NA ODGADNIĘCIE HASŁA</span>
+        <span id="timerTitle" class="timer-title">CZAS NA WYBÓR LITERY</span>
       </div>
       <div class="timer-digit-wrapper">
-        <span id="timerSecondsDisplay" class="timer-seconds-big">15</span>
+        <span id="timerSecondsDisplay" class="timer-seconds-big">10</span>
         <span class="timer-seconds-unit">s</span>
       </div>
       <div class="timer-progress-track">
         <div id="timerProgressBar" class="timer-progress-bar"></div>
       </div>
-      <span id="timerStatusLabel" class="timer-status-badge">⏱️ Po odsłonięciu liter</span>
+      <span id="timerStatusLabel" class="timer-status-badge">⏸️ Kliknij Start rundy</span>
+      <div class="timer-widget-controls admin-only-control">
+        <button type="button" id="btnWidgetTimerToggle" class="btn-timer-mini btn-timer-mini-start" title="Start / Pauza / Wznów">▶️ Start</button>
+        <button type="button" id="btnWidgetStopTimer" class="btn-timer-mini btn-timer-mini-stop" title="Zatrzymaj i wyzeruj czas">⏹️</button>
+      </div>
     </div>
   </aside>
 
@@ -168,7 +175,7 @@
     <div class="modal-window final-results-window">
       <div style="font-size: 3.5rem; margin-bottom: 8px;">🏆</div>
       <h3 class="modal-title" style="font-size: 1.8rem;">Wielki Finał – Wyniki Turnieju!</h3>
-      <p class="modal-subtitle">Po rozegraniu 5 rund świątecznych zmagań oto klasyfikacja końcowa:</p>
+      <p id="finalResultsSubtitle" class="modal-subtitle">Po rozegraniu 5 rund zmagań oto klasyfikacja końcowa:</p>
       
       <div id="finalPodiumContainer" class="final-podium-list">
         <!-- Generowane dynamicznie: 1, 2 i 3 miejsce z punktacją -->
@@ -210,6 +217,9 @@
       <div class="host-card">
         <span class="host-card-title">⚡ Narzędzia Mistrza Gry:</span>
         <div class="host-btn-grid">
+          <button id="btnHostStartRound" class="btn-host-action btn-host-start-round">
+            ▶️ Start rundy / czasu
+          </button>
           <button id="btnHostAcceptSolve" class="btn-host-action btn-host-primary">
             ✅ Uznaj ustne odgadnięcie hasła (<span id="hostBonusPreview">+1 000 pkt</span>)
           </button>
@@ -238,6 +248,9 @@
           <option value="GEOGRAFIA">🌍 Geografia</option>
           <option value="JEZYK_POLSKI">📖 Język polski (przysłowia)</option>
           <option value="POLIGLOTA">🗣️ Poliglota (języki obce)</option>
+          <option value="FILM_MUZYKA">🎬 Film i Muzyka</option>
+          <option value="NAUKA_TECHNIKA">🔬 Nauka i Technologia</option>
+          <option value="KUCHNIA_CODZIENNOSC">🍽️ Kuchnia i Życie Codzienne</option>
           <option value="ALL">🎲 Wszystkie kategorie (losowo)</option>
         </select>
         <button id="btnHostApplyCategory" class="btn-host-action" style="margin-top: 6px; width: 100%;">
@@ -245,19 +258,59 @@
         </button>
       </div>
 
-      <!-- Ustawienia Timera (Administrator) -->
+      <!-- Ustawienie liczby rund w turnieju (Administrator) -->
       <div class="host-card">
-        <span class="host-card-title">⏱️ Timer na ruch po odsłonięciu litery:</span>
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-          <label for="timerEnabledCheckbox" style="font-size: 0.85rem; font-weight: 700; color: #fff; cursor: pointer;">
-            Włącz odliczanie na ruch:
-          </label>
-          <input type="checkbox" id="timerEnabledCheckbox" style="transform: scale(1.3); cursor: pointer;" checked>
-        </div>
+        <span class="host-card-title">🏁 Liczba rund w turnieju:</span>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <label style="font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">Czas (sekundy):</label>
-          <input type="number" id="timerDurationInput" class="custom-phrase-input" value="15" min="3" max="120" style="width: 70px; text-align: center; font-weight: 800;">
-          <button id="btnHostStartTimer" class="btn-host-action" style="flex: 1;">
+          <button type="button" id="btnRoundsDec" class="btn-host-action" style="width: 42px; font-size: 1.15rem;" title="Zmniejsz liczbę rund">−</button>
+          <input type="number" id="hostMaxRoundsInput" class="custom-phrase-input" value="5" min="1" max="20" style="flex: 1; text-align: center; font-weight: 800; font-size: 1.05rem;">
+          <button type="button" id="btnRoundsInc" class="btn-host-action" style="width: 42px; font-size: 1.15rem;" title="Zwiększ liczbę rund">+</button>
+        </div>
+        <div id="hostRoundsBonusPreview" class="rounds-bonus-preview">
+          Premia: Runda 1 (+1 000 pkt) → Runda 5 (+5 000 pkt)
+        </div>
+      </div>
+
+      <!-- Ustawienia Timerów (Administrator) -->
+      <div class="host-card">
+        <span class="host-card-title">⏱️ Ustawienia odliczania czasu:</span>
+
+        <!-- 1. Czas na wybór literki (domyślnie 10s) -->
+        <div class="host-timer-section">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <label for="letterTimerEnabledCheckbox" style="font-size: 0.85rem; font-weight: 700; color: #ffd700; cursor: pointer;">
+              🔤 Czas na wybór literki:
+            </label>
+            <input type="checkbox" id="letterTimerEnabledCheckbox" style="transform: scale(1.3); cursor: pointer;" checked>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label for="letterTimerDurationInput" style="font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">Sekundy:</label>
+            <input type="number" id="letterTimerDurationInput" class="custom-phrase-input" value="10" min="3" max="120" style="width: 70px; text-align: center; font-weight: 800;">
+            <button id="btnHostStartLetterTimer" class="btn-host-action" style="flex: 1;">
+              ▶️ Start (Litera)
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Czas na odgadnięcie hasła po odsłonięciu litery (domyślnie 15s) -->
+        <div class="host-timer-section">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <label for="timerEnabledCheckbox" style="font-size: 0.85rem; font-weight: 700; color: #7dd3fc; cursor: pointer;">
+              💡 Czas na hasło po literze:
+            </label>
+            <input type="checkbox" id="timerEnabledCheckbox" style="transform: scale(1.3); cursor: pointer;" checked>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <label for="timerDurationInput" style="font-size: 0.8rem; color: #94a3b8; white-space: nowrap;">Sekundy:</label>
+            <input type="number" id="timerDurationInput" class="custom-phrase-input" value="15" min="3" max="120" style="width: 70px; text-align: center; font-weight: 800;">
+            <button id="btnHostStartTimer" class="btn-host-action" style="flex: 1;">
+              ▶️ Start (Hasło)
+            </button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <button id="btnHostTimerToggle" class="btn-host-action btn-host-timer-toggle">
             ▶️ Start
           </button>
           <button id="btnHostStopTimer" class="btn-host-action" style="background: rgba(235, 77, 75, 0.2); border-color: rgba(235, 77, 75, 0.4); color: #ff7675;">
@@ -274,6 +327,9 @@
           <button type="button" class="btn-team-count active" data-count="3">3</button>
           <button type="button" class="btn-team-count" data-count="4">4</button>
           <button type="button" class="btn-team-count" data-count="5">5</button>
+        </div>
+        <div id="hostTeamCountLockHint" class="team-count-lock-hint" style="display: none;">
+          🔒 Zablokowane w trakcie gry (odblokuje się po resecie / nowej rozgrywce)
         </div>
         <span class="host-card-title" style="margin-top: 6px;">✏️ Edycja nazw drużyn:</span>
         <div id="hostTeamNamesContainer" style="display: flex; flex-direction: column; gap: 8px;">
