@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Koło Fortuny – Polskie Zwyczaje Świąteczne i Kolędy</title>
-  <meta name="description" content="Interaktywna gra towarzyska Koło Fortuny z hasłami o polskich zwyczajach świątecznych i kolędach dla 3 drużyn. 5 rund ze stopniowaną punktacją.">
+  <meta name="description" content="Interaktywna gra towarzyska Koło Fortuny z hasłami o polskich zwyczajach świątecznych i kolędach dla 2-5 drużyn. 5 rund ze stopniowaną punktacją.">
   
   <!-- Czcionki Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -69,37 +69,9 @@
       </div>
     </div>
 
-    <!-- Podium z wynikami dla 3 drużyn -->
-    <section class="teams-podium" aria-label="Tablica wyników drużyn">
-      <!-- Drużyna 1 (Niebieska) -->
-      <div id="teamCard1" class="team-card team-1 active-turn">
-        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
-        <input type="text" id="teamNameInput1" class="team-name-input" value="Drużyna 1 (Niebieska)" title="Kliknij, aby zmienić nazwę drużyny">
-        <div class="team-score-display">
-          <span id="teamScore1" class="team-score-num">0</span>
-          <span class="team-score-unit">pkt</span>
-        </div>
-      </div>
-
-      <!-- Drużyna 2 (Złota) -->
-      <div id="teamCard2" class="team-card team-2">
-        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
-        <input type="text" id="teamNameInput2" class="team-name-input" value="Drużyna 2 (Złota)" title="Kliknij, aby zmienić nazwę drużyny">
-        <div class="team-score-display">
-          <span id="teamScore2" class="team-score-num">0</span>
-          <span class="team-score-unit">pkt</span>
-        </div>
-      </div>
-
-      <!-- Drużyna 3 (Czerwona) -->
-      <div id="teamCard3" class="team-card team-3">
-        <span class="active-turn-indicator">RUCH DRUŻYNY</span>
-        <input type="text" id="teamNameInput3" class="team-name-input" value="Drużyna 3 (Czerwona)" title="Kliknij, aby zmienić nazwę drużyny">
-        <div class="team-score-display">
-          <span id="teamScore3" class="team-score-num">0</span>
-          <span class="team-score-unit">pkt</span>
-        </div>
-      </div>
+    <!-- Podium z wynikami dla drużyn (2-5, generowane dynamicznie przez game.js) -->
+    <section id="teamsPodium" class="teams-podium" aria-label="Tablica wyników drużyn">
+      <!-- Karty drużyn generowane dynamicznie przez game.js -->
     </section>
 
     <!-- Sekcja interaktywna: Przyciski akcji oraz tablice liter -->
@@ -222,10 +194,16 @@
     <div class="host-drawer-body">
       <!-- Karta tajnego hasła widocznego TYLKO dla prowadzącego -->
       <div class="host-card">
-        <span class="host-card-title">🔐 Tajne hasło bieżącej rundy:</span>
-        <div id="hostSecretPhrase" class="host-secret-phrase">---</div>
+        <div class="host-secret-header">
+          <span class="host-card-title">🔐 Tajne hasło bieżącej rundy:</span>
+          <span id="hostSecretStatus" class="host-secret-status">🙈 Ukryte</span>
+        </div>
+        <div id="hostSecretToggle" class="host-secret-box blurred" role="button" tabindex="0" title="Kliknij, aby odsłonić lub ukryć hasło">
+          <div id="hostSecretPhrase" class="host-secret-phrase">---</div>
+          <div class="host-secret-overlay">👁️ Kliknij, aby odsłonić hasło</div>
+        </div>
         <span class="host-card-title" style="margin-top: 6px;">💡 Podpowiedź / kontekst:</span>
-        <div id="hostHint" class="host-hint">---</div>
+        <div id="hostHint" class="host-hint blurred" role="button" tabindex="0" title="Kliknij, aby odsłonić lub ukryć podpowiedź">---</div>
       </div>
 
       <!-- Szybkie akcje prowadzącego -->
@@ -290,20 +268,16 @@
 
       <!-- Zarządzanie drużynami (Administrator) -->
       <div class="host-card">
-        <span class="host-card-title">👥 Edycja nazw drużyn:</span>
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <div>
-            <label style="font-size: 0.75rem; color: #6bb0ff; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 1 (Niebieska):</label>
-            <input type="text" id="hostTeamNameInput1" class="custom-phrase-input" placeholder="Nazwa drużyny 1...">
-          </div>
-          <div>
-            <label style="font-size: 0.75rem; color: #ffd700; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 2 (Złota):</label>
-            <input type="text" id="hostTeamNameInput2" class="custom-phrase-input" placeholder="Nazwa drużyny 2...">
-          </div>
-          <div>
-            <label style="font-size: 0.75rem; color: #ff7675; font-weight: 700; display: block; margin-bottom: 2px;">Drużyna 3 (Czerwona):</label>
-            <input type="text" id="hostTeamNameInput3" class="custom-phrase-input" placeholder="Nazwa drużyny 3...">
-          </div>
+        <span class="host-card-title">👥 Liczba drużyn:</span>
+        <div id="hostTeamCountSelector" class="team-count-selector" role="group" aria-label="Wybierz liczbę drużyn">
+          <button type="button" class="btn-team-count" data-count="2">2</button>
+          <button type="button" class="btn-team-count active" data-count="3">3</button>
+          <button type="button" class="btn-team-count" data-count="4">4</button>
+          <button type="button" class="btn-team-count" data-count="5">5</button>
+        </div>
+        <span class="host-card-title" style="margin-top: 6px;">✏️ Edycja nazw drużyn:</span>
+        <div id="hostTeamNamesContainer" style="display: flex; flex-direction: column; gap: 8px;">
+          <!-- Pola nazw drużyn generowane dynamicznie przez game.js -->
         </div>
       </div>
 
