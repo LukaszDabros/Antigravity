@@ -76,36 +76,87 @@ def _send_direct_key(scan_code, key_up=False):
     ctypes.windll.user32.SendInput(1, ctypes.pointer(inp), ctypes.sizeof(inp))
 
 
+def _get_physical_screen_size():
+    """Returns true physical primary monitor resolution even when the Python process is DPI-unaware."""
+    try:
+        hdc = ctypes.windll.user32.GetDC(0)
+        if hdc:
+            try:
+                w = int(ctypes.windll.gdi32.GetDeviceCaps(hdc, 118))  # DESKTOPHORZRES
+                h = int(ctypes.windll.gdi32.GetDeviceCaps(hdc, 117))  # DESKTOPVERTRES
+                if w >= 640 and h >= 480:
+                    return w, h
+            finally:
+                ctypes.windll.user32.ReleaseDC(0, hdc)
+    except Exception:
+        pass
+    try:
+        w, h = pyautogui.size()
+        return int(w), int(h)
+    except Exception:
+        return 1920, 1080
+
+
 class DesktopBackend:
     """Standard screen/mouse backend using PyAutoGUI (requires game visible on screen)."""
 
     name = "desktop"
 
+    def __init__(self):
+        self._last_img_size = None
+
     def size(self):
-        return pyautogui.size()
+        if self._last_img_size:
+            return self._last_img_size
+        sw, sh = pyautogui.size()
+        return int(sw), int(sh)
+
+    def _to_logical(self, x, y):
+        """Maps screenshot pixel coords to PyAutoGUI logical coords if DPI scaling caused any mismatch."""
+        sw, sh = pyautogui.size()
+        if self._last_img_size:
+            iw, ih = self._last_img_size
+            if iw > 0 and ih > 0 and (iw != sw or ih != sh):
+                return int(round(float(x) * sw / iw)), int(round(float(y) * sh / ih))
+        return int(round(x)), int(round(y))
 
     def screenshot_bgr(self, region=None):
         if region:
             rx, ry, rw, rh = [int(v) for v in region]
-            img = pyautogui.screenshot(region=(rx, ry, rw, rh))
+            lx, ly = self._to_logical(rx, ry)
+            lw, lh = self._to_logical(rw, rh)
+            img = pyautogui.screenshot(region=(lx, ly, max(1, lw), max(1, lh)))
         else:
             img = pyautogui.screenshot()
-        return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+        arr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+        if not region:
+            self._last_img_size = (arr.shape[1], arr.shape[0])
+        return arr
 
     def move_to(self, x, y, duration=0.02):
-        pyautogui.moveTo(int(x), int(y), duration=duration)
+        lx, ly = self._to_logical(x, y)
+        pyautogui.moveTo(lx, ly, duration=duration)
 
     def move_rel(self, dx, dy, duration=0.02):
+        sw, sh = pyautogui.size()
+        if self._last_img_size and self._last_img_size[0] > 0 and self._last_img_size[1] > 0:
+            dx = int(round(float(dx) * sw / self._last_img_size[0]))
+            dy = int(round(float(dy) * sh / self._last_img_size[1]))
         pyautogui.moveRel(int(dx), int(dy), duration=duration)
 
     def mouse_down(self, x, y):
-        pyautogui.mouseDown(x=int(x), y=int(y))
+        lx, ly = self._to_logical(x, y)
+        pyautogui.mouseDown(x=lx, y=ly)
 
     def mouse_up(self, x, y):
-        pyautogui.mouseUp(x=int(x), y=int(y))
+        lx, ly = self._to_logical(x, y)
+        pyautogui.mouseUp(x=lx, y=ly)
 
     def scroll(self, delta):
         pyautogui.scroll(int(delta))
+
+    def focus_game_canvas(self):
+        return False
 
     def press_key(self, key_char, hold=0.08):
         """Sends a hardware DirectInput keypress (reliable for TSO sector keys 1-9)."""
@@ -145,8 +196,21 @@ class CDPBrowserBackend:
         self._tab_url = ""
         self._cur_x = 100
         self._cur_y = 100
+        self._css_viewport = (1904, 960)
+        self._img_size = (1904, 960)
         self._viewport = (1904, 960)
+        self._dpr = 1.0
         self._hidden = False
+
+    @staticmethod
+    def _target_window_bounds():
+        """Computes safe on-screen window bounds (at 1:1 DPI) that fit any monitor (1366x768 .. 4K)."""
+        mon_w, mon_h = _get_physical_screen_size()
+        win_w = min(1920, max(1024, mon_w))
+        win_h = min(1080, max(700, mon_h - 40 if mon_h <= 1080 else 1080))
+        left = 0 if mon_w <= 1920 else 30
+        top = 0 if mon_h <= 1080 else 20
+        return left, top, win_w, win_h
 
     # ------------------------------------------------------------------
     # Browser process & tab discovery
@@ -226,12 +290,14 @@ class CDPBrowserBackend:
 
         os.makedirs(self.profile_dir, exist_ok=True)
 
+        left, top, win_w, win_h = self._target_window_bounds()
         args = [
             exe,
             f"--remote-debugging-port={self.port}",
             f"--user-data-dir={self.profile_dir}",
-            "--window-size=1920,1080",
-            "--window-position=30,20",
+            "--force-device-scale-factor=1",
+            f"--window-size={win_w},{win_h}",
+            f"--window-position={left},{top}",
             "--disable-background-timer-throttling",
             "--disable-backgrounding-occluded-windows",
             "--disable-renderer-backgrounding",
@@ -287,16 +353,16 @@ class CDPBrowserBackend:
         if not page_tabs:
             return None
 
-        # Priority 1: actual active TSO game tab (/gra or /play)
+        # Priority 1: actual active TSO game tab (/gra, /graj, or /play)
         for t in page_tabs:
             u = (t.get("url") or "").lower()
-            if "thesettlersonline" in u and ("/gra" in u or "/play" in u):
+            if ("thesettlersonline" in u or "diesiedleronline" in u) and ("/gra" in u or "/play" in u):
                 return t
         # Priority 2: any TSO tab (homepage / login)
         for t in page_tabs:
             u = (t.get("url") or "").lower()
             title = (t.get("title") or "").lower()
-            if "thesettlersonline" in u or "settlers" in title:
+            if "thesettlersonline" in u or "diesiedleronline" in u or "settlers" in title or "siedler" in title:
                 return t
         # Fallback: first regular page tab
         return page_tabs[0]
@@ -403,20 +469,41 @@ class CDPBrowserBackend:
                         raise RuntimeError(f"Browser CDP {method} error: {data['error']}")
                     return data.get("result", {})
 
-    def _refresh_viewport(self):
+    def _refresh_viewport(self, sync_img_size=True):
         try:
             res = self._cdp(
                 "Runtime.evaluate",
-                {"expression": "JSON.stringify({w: window.innerWidth, h: window.innerHeight})", "returnByValue": True},
+                {
+                    "expression": "JSON.stringify({w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1})",
+                    "returnByValue": True,
+                },
             )
             val = res.get("result", {}).get("value")
             if val:
                 dims = json.loads(val)
                 w, h = int(dims.get("w", 0)), int(dims.get("h", 0))
+                dpr = float(dims.get("dpr", 1.0) or 1.0)
                 if w >= 200 and h >= 200:
-                    self._viewport = (w, h)
+                    self._css_viewport = (w, h)
+                    self._dpr = dpr if 0.25 <= dpr <= 4.0 else 1.0
+                    if sync_img_size:
+                        self._img_size = (int(round(w * self._dpr)), int(round(h * self._dpr)))
+                    self._viewport = self._img_size
         except Exception:
             pass
+
+    def _to_css(self, x, y):
+        """
+        Converts screenshot pixel coordinates (used by OpenCV/BotEngine) into CSS viewport
+        coordinates (required by CDP Input.dispatchMouseEvent). Fixes 125%/150%/200% DPI & zoom offsets!
+        """
+        css_w, css_h = self._css_viewport
+        img_w, img_h = self._img_size
+        if img_w > 0 and img_h > 0 and css_w > 0 and css_h > 0:
+            cx = round(float(x) * css_w / img_w, 2)
+            cy = round(float(y) * css_h / img_h, 2)
+            return cx, cy
+        return float(x), float(y)
 
     # ------------------------------------------------------------------
     # Window visibility control (off-screen hide — NEVER minimizes!)
@@ -466,12 +553,13 @@ class CDPBrowserBackend:
             win_info = self._browser_cdp("Browser.getWindowForTarget", {"targetId": self._target_id})
             win_id = win_info["windowId"]
 
+            left, top, win_w, win_h = self._target_window_bounds()
             # Step 1: Always normalize first (CDP forbids setting left/top/width/height while maximized/minimized)
             self._browser_cdp("Browser.setWindowBounds", {"windowId": win_id, "bounds": {"windowState": "normal"}})
-            # Step 2: Always keep bounds ON-SCREEN (30, 20) so clicking the taskbar icon ALWAYS shows the window!
+            # Step 2: Always keep bounds ON-SCREEN so clicking the taskbar icon ALWAYS shows the window!
             self._browser_cdp(
                 "Browser.setWindowBounds",
-                {"windowId": win_id, "bounds": {"left": 30, "top": 20, "width": 1920, "height": 1080}},
+                {"windowId": win_id, "bounds": {"left": left, "top": top, "width": win_w, "height": win_h}},
             )
 
             if hidden:
@@ -484,7 +572,7 @@ class CDPBrowserBackend:
                         win32gui.SetWindowPos(
                             hwnd,
                             win32con.HWND_BOTTOM,
-                            30, 20, 1920, 1080,
+                            left, top, win_w, win_h,
                             win32con.SWP_NOACTIVATE | win32con.SWP_NOSIZE | win32con.SWP_NOMOVE,
                         )
                     except Exception:
@@ -506,7 +594,7 @@ class CDPBrowserBackend:
                         win32gui.SetWindowPos(
                             hwnd,
                             win32con.HWND_TOP,
-                            30, 20, 1920, 1080,
+                            left, top, win_w, win_h,
                             win32con.SWP_SHOWWINDOW,
                         )
                         win32gui.SetForegroundWindow(hwnd)
@@ -532,15 +620,26 @@ class CDPBrowserBackend:
             return False, f"Nie udało się otworzyć strony Pinky: {e}"
 
     def clear_cache_and_reload(self):
-        """Clears browser HTTP cache via CDP and hard-reloads the TSO tab so Pinky textures load."""
+        """Clears browser HTTP cache + CacheStorage via CDP (keeping login cookies!) and hard-reloads TSO."""
         ok, msg = self.ensure_connected()
         if not ok:
             return False, msg
         try:
             self._cdp("Network.enable")
             self._cdp("Network.clearBrowserCache")
+            # Also clear CacheStorage (preserving cookies/session!) for TSO + Ubisoft CDN so Pinky textures load fresh
+            origins = ["https://ubistatic-a.akamaihd.net"]
+            if self._tab_url and self._tab_url.startswith("http"):
+                parts = self._tab_url.split("/")
+                if len(parts) >= 3:
+                    origins.insert(0, f"{parts[0]}//{parts[2]}")
+            for origin in origins:
+                try:
+                    self._cdp("Storage.clearDataForOrigin", {"origin": origin, "storageTypes": "cache_storage"})
+                except Exception:
+                    pass
             self._cdp("Page.reload", {"ignoreCache": True})
-            return True, "Wyczyszczono cache i odświeżono kartę TSO — znajdki Pinky powinny być teraz różowe!"
+            return True, "Wyczyszczono cache (HTTP + CacheStorage) i odświeżono kartę TSO — znajdki Pinky powinny być teraz różowe!"
         except Exception as e:
             return False, f"Nie udało się wyczyścić cache: {e}"
 
@@ -562,7 +661,9 @@ class CDPBrowserBackend:
             "hidden": self._hidden,
             "tab_title": self._tab_title if running else "",
             "tab_url": self._tab_url if running else "",
-            "viewport": list(self._viewport),
+            "viewport": list(self._img_size),
+            "css_viewport": list(self._css_viewport),
+            "dpr": self._dpr,
             "pinky_installed": self.is_pinky_installed(),
         }
 
@@ -571,7 +672,30 @@ class CDPBrowserBackend:
     # ------------------------------------------------------------------
 
     def size(self):
-        return self._viewport
+        return self._img_size
+
+    def focus_game_canvas(self):
+        """Focuses the Unity WebGL <canvas> via JS without clicking any building on the map."""
+        try:
+            res = self._cdp(
+                "Runtime.evaluate",
+                {
+                    "expression": (
+                        "(() => {"
+                        " if (document.activeElement && document.activeElement.tagName !== 'CANVAS' && document.activeElement.blur) {"
+                        "   document.activeElement.blur();"
+                        " }"
+                        " const c = document.querySelector('#unity-canvas, canvas');"
+                        " if (c) { if (!c.hasAttribute('tabindex')) c.setAttribute('tabindex', '-1'); c.focus(); return true; }"
+                        " return false;"
+                        "})()"
+                    ),
+                    "returnByValue": True,
+                },
+            )
+            return bool(res.get("result", {}).get("value", False))
+        except Exception:
+            return False
 
     def screenshot_bgr(self, region=None):
         # IMPORTANT: Do NOT pass CDP `clip` to Page.captureScreenshot — Chromium temporarily
@@ -594,9 +718,14 @@ class CDPBrowserBackend:
         if img is None:
             raise RuntimeError("Nie udało się zdekodować zrzutu CDP.")
 
+        ih, iw = img.shape[:2]
+        if (iw, ih) != self._img_size:
+            self._img_size = (iw, ih)
+            self._viewport = (iw, ih)
+            self._refresh_viewport(sync_img_size=False)
+
         if region:
             rx, ry, rw, rh = [int(v) for v in region]
-            ih, iw = img.shape[:2]
             rx = max(0, min(rx, max(0, iw - 1)))
             ry = max(0, min(ry, max(0, ih - 1)))
             rw = max(1, min(rw, max(1, iw - rx)))
@@ -605,25 +734,27 @@ class CDPBrowserBackend:
         return img
 
     def move_to(self, x, y, duration=0.02):
-        self._cur_x = int(x)
-        self._cur_y = int(y)
+        self._cur_x = int(round(x))
+        self._cur_y = int(round(y))
+        cx, cy = self._to_css(self._cur_x, self._cur_y)
         self._cdp(
             "Input.dispatchMouseEvent",
-            {"type": "mouseMoved", "x": self._cur_x, "y": self._cur_y, "button": "none", "buttons": 0},
+            {"type": "mouseMoved", "x": cx, "y": cy, "button": "none", "buttons": 0},
         )
 
     def move_rel(self, dx, dy, duration=0.02):
-        self.move_to(self._cur_x + int(dx), self._cur_y + int(dy), duration=duration)
+        self.move_to(self._cur_x + int(round(dx)), self._cur_y + int(round(dy)), duration=duration)
 
     def mouse_down(self, x, y):
-        self._cur_x = int(x)
-        self._cur_y = int(y)
+        self._cur_x = int(round(x))
+        self._cur_y = int(round(y))
+        cx, cy = self._to_css(self._cur_x, self._cur_y)
         self._cdp(
             "Input.dispatchMouseEvent",
             {
                 "type": "mousePressed",
-                "x": self._cur_x,
-                "y": self._cur_y,
+                "x": cx,
+                "y": cy,
                 "button": "left",
                 "buttons": 1,
                 "clickCount": 1,
@@ -631,14 +762,15 @@ class CDPBrowserBackend:
         )
 
     def mouse_up(self, x, y):
-        self._cur_x = int(x)
-        self._cur_y = int(y)
+        self._cur_x = int(round(x))
+        self._cur_y = int(round(y))
+        cx, cy = self._to_css(self._cur_x, self._cur_y)
         self._cdp(
             "Input.dispatchMouseEvent",
             {
                 "type": "mouseReleased",
-                "x": self._cur_x,
-                "y": self._cur_y,
+                "x": cx,
+                "y": cy,
                 "button": "left",
                 "buttons": 0,
                 "clickCount": 1,
@@ -647,12 +779,13 @@ class CDPBrowserBackend:
 
     def scroll(self, delta):
         # CDP mouseWheel uses deltaY > 0 to scroll DOWN, opposite to pyautogui.scroll (negative = down)
+        cx, cy = self._to_css(self._cur_x, self._cur_y)
         self._cdp(
             "Input.dispatchMouseEvent",
             {
                 "type": "mouseWheel",
-                "x": self._cur_x,
-                "y": self._cur_y,
+                "x": cx,
+                "y": cy,
                 "deltaX": 0,
                 "deltaY": -int(delta),
             },

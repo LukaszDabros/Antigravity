@@ -20,6 +20,7 @@ if sys.stderr is None:
     sys.stderr = sys.stdout
 
 import eel
+import json
 import threading
 import pyautogui
 import time
@@ -28,6 +29,7 @@ from logic.backends import DesktopBackend, CDPBrowserBackend
 
 # CONFIGURATION
 SCRIPT_DIR = RESOURCE_DIR
+SETTINGS_FILE = os.path.join(APP_DATA_DIR, "user_settings.json")
 eel.init(os.path.join(RESOURCE_DIR, 'web'))
 
 desktop_backend = DesktopBackend()
@@ -135,6 +137,32 @@ def get_initial_data():
         "explorers": enriched_explorers,
         "geologists": enriched_geologists
     }
+
+@eel.expose
+def load_user_settings():
+    try:
+        if os.path.exists(SETTINGS_FILE):
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception:
+        pass
+    return {}
+
+
+@eel.expose
+def save_user_settings(partial):
+    try:
+        current = load_user_settings()
+        if isinstance(partial, dict):
+            current.update(partial)
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(current, f, ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
+
 
 @eel.expose
 def update_calibration(offset_x, offset_y):

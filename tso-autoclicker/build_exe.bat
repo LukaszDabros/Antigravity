@@ -4,7 +4,11 @@ echo ===================================================
 echo   Budowanie przenosnego pliku EXE (PyInstaller)
 echo ===================================================
 echo.
-python -c "from PIL import Image; Image.open('web/assets/gwiazda.png').resize((64,64), Image.LANCZOS).save('app_icon.ico')"
+if not exist "app_icon.ico" (
+    echo [BLAD] Brak pliku app_icon.ico!
+    pause
+    exit /b 1
+)
 python -m PyInstaller --noconfirm --clean --onefile --windowed ^
     --name "TSO_Krolewski_Zarzadca" ^
     --icon "app_icon.ico" ^

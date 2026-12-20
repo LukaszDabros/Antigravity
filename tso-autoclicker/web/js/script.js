@@ -81,29 +81,42 @@ function syncLagDisplay() {
     }
 }
 
+function persistSetting(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (e) {}
+    try { eel.save_user_settings({ [key]: value })(); } catch (e) {}
+}
+
 // INIT
 async function init() {
     const data = await eel.get_initial_data()();
     allExplorers = data.explorers;
     allGeologists = data.geologists;
+
+    let saved = {};
+    try { saved = (await eel.load_user_settings()()) || {}; } catch (e) {}
+    const getPref = (k, fallback) => {
+        if (saved[k] !== undefined && saved[k] !== null) return String(saved[k]);
+        const ls = localStorage.getItem(k);
+        return ls !== null ? ls : fallback;
+    };
     
     // Load stored settings and invoke Python callbacks properly with ()()
-    const storedTurbo = localStorage.getItem('turbo_mode') === 'true';
+    const storedTurbo = getPref('turbo_mode', 'false') === 'true';
     chkTurbo.checked = storedTurbo;
     await eel.set_turbo_mode(storedTurbo)();
     
-    const storedLag = localStorage.getItem('lag_buffer_v2') || '0.2';
+    const storedLag = getPref('lag_buffer_v2', '0.2');
     lagBuffer.value = storedLag;
     syncLagDisplay();
     await eel.update_lag_buffer(parseFloat(storedLag))();
 
-    const storedMode = localStorage.getItem('run_mode') || 'desktop';
+    const storedMode = getPref('run_mode', 'desktop');
     await setRunMode(storedMode);
 
     // Load saved Collectibles settings
-    collectScope.value = localStorage.getItem('collect_scope') || 'sectors';
-    collectLoops.value = localStorage.getItem('collect_loops') || 'auto';
-    collectTolerance.value = localStorage.getItem('collect_tolerance') || '30';
+    collectScope.value = getPref('collect_scope', 'sectors');
+    collectLoops.value = getPref('collect_loops', 'auto');
+    collectTolerance.value = getPref('collect_tolerance', '30');
     valTolerance.innerText = collectTolerance.value;
     sectorsConfig.classList.toggle('hidden', collectScope.value !== 'sectors');
     renderSectorChips();
@@ -131,17 +144,17 @@ document.getElementById('btnToggleAllSectors').onclick = () => {
 };
 
 collectScope.onchange = () => {
-    localStorage.setItem('collect_scope', collectScope.value);
+    persistSetting('collect_scope', collectScope.value);
     sectorsConfig.classList.toggle('hidden', collectScope.value !== 'sectors');
 };
 
 collectLoops.onchange = () => {
-    localStorage.setItem('collect_loops', collectLoops.value);
+    persistSetting('collect_loops', collectLoops.value);
 };
 
 collectTolerance.oninput = () => {
     valTolerance.innerText = collectTolerance.value;
-    localStorage.setItem('collect_tolerance', collectTolerance.value);
+    persistSetting('collect_tolerance', collectTolerance.value);
 };
 
 btnTestScan.onclick = async () => {
@@ -159,7 +172,7 @@ btnTestScan.onclick = async () => {
 
 async function setRunMode(mode) {
     runMode = (mode === 'cdp') ? 'cdp' : 'desktop';
-    localStorage.setItem('run_mode', runMode);
+    persistSetting('run_mode', runMode);
     modeDesktop.classList.toggle('active', runMode === 'desktop');
     modeCdp.classList.toggle('active', runMode === 'cdp');
     bgBrowserControls.classList.toggle('hidden', runMode !== 'cdp');
@@ -445,7 +458,7 @@ btnStop.onclick = () => {
 
 // SETTINGS SYNC (properly invoked with ()() so Python receives live updates!)
 chkTurbo.onchange = async () => {
-    localStorage.setItem('turbo_mode', chkTurbo.checked);
+    persistSetting('turbo_mode', chkTurbo.checked);
     syncLagDisplay();
     await eel.set_turbo_mode(chkTurbo.checked)();
 };
@@ -453,7 +466,7 @@ chkTurbo.onchange = async () => {
 lagBuffer.oninput = async () => {
     syncLagDisplay();
     const val = parseFloat(lagBuffer.value);
-    localStorage.setItem('lag_buffer_v2', val);
+    persistSetting('lag_buffer_v2', val);
     await eel.update_lag_buffer(val)();
 };
 

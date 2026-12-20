@@ -35,9 +35,10 @@ class BotEngine:
         self.blacklisted_coords = [] # Live scroll-shifted (x, y) coords already sent or failed on current pass (no short expiry!)
         self.pass_blacklist = [] # Scroll-indexed (scroll_step_idx, x, y) blacklist for units confirmed lacking skill
         self.scroll_step_idx = 0
-        self.scroll_step_y = 140 # Exact measured 2-row shift (2 x 70px) in TSO 4x9 Star Menu for 2-notch scroll
+        self.ui_scale = 1.0 # Auto-calibrated UI scale factor (handles TSO Auto UI scale, browser zoom, Windows DPI)
+        self.scroll_step_y = 140 # Exact measured 2-row shift (2 x 70px at 1.0x) in TSO 4x9 Star Menu for 2-notch scroll
         self.turbo_mode = False
-        self.templates = {} # Cache: path -> dict(bgr, gray, h, w, mask, face_bgr_norm, sat, val)
+        self.templates = {} # Cache: (path, scale) -> dict(bgr, gray, h, w, mask, face_bgr_norm, sat, val)
         self.menu_roi = None # (x, y, w, h) bounding box of Star Menu scrollable grid
         self.park_pos = None # Neutral cursor position outside grid to prevent hover tooltips blocking scans
         self.star_menu_pin_pos = None # Star Menu's own pin position (to distinguish Star Menu X from specialist popup X)
@@ -73,8 +74,14 @@ class BotEngine:
         self.turbo_mode = bool(enabled)
         if not enabled: self.click_history = []
 
+    def _s(self, px):
+        """Scales a 1.0x baseline pixel distance by the detected UI scale factor."""
+        return max(1, int(round(float(px) * self.ui_scale)))
+
     def is_recently_clicked(self, x, y, radius_x=25, radius_y=35, duration=None):
         """Checks if (x,y) was clicked recently to avoid double-clicking before UI updates."""
+        rx = self._s(radius_x)
+        ry = self._s(radius_y)
         if duration is None:
             duration = 2.0 if self.turbo_mode else max(3.0, self.lag_buffer + 2.0)
         now = time.time()
@@ -82,17 +89,19 @@ class BotEngine:
         self.click_history = [h for h in self.click_history if now - h[2] < duration]
         
         for h_x, h_y, h_time in self.click_history:
-            if abs(x - h_x) < radius_x and abs(y - h_y) < radius_y:
+            if abs(x - h_x) < rx and abs(y - h_y) < ry:
                 return True
         return False
 
     def is_blacklisted(self, x, y, radius_x=25, radius_y=35):
         """Checks if (x,y) matches a specialist who failed to dispatch on this page or scroll index."""
+        rx = self._s(radius_x)
+        ry = self._s(radius_y)
         for bx, by in self.blacklisted_coords:
-            if abs(x - bx) < radius_x and abs(y - by) < radius_y:
+            if abs(x - bx) < rx and abs(y - by) < ry:
                 return True
         for b_idx, bx, by in self.pass_blacklist:
-            if b_idx == self.scroll_step_idx and abs(x - bx) < radius_x and abs(y - by) < radius_y:
+            if b_idx == self.scroll_step_idx and abs(x - bx) < rx and abs(y - by) < ry:
                 return True
         return False
 
@@ -138,24 +147,48 @@ class BotEngine:
         except Exception:
             pass
 
-    def _load_template(self, needle_path):
-        """Loads and caches BGR, grayscale, face-mask (excluding corner stars/badges), and HSV stats."""
-        if needle_path in self.templates:
-            return self.templates[needle_path]
-        bgr = cv2.imread(needle_path, cv2.IMREAD_COLOR)
-        if bgr is None:
-            return None
+    def _load_template(self, needle_path, scale=None):
+        """Loads and caches BGR, grayscale, face-mask (excluding corner stars/badges), and HSV stats at any scale."""
+        sc = float(self.ui_scale if scale is None else scale)
+        sc_key = round(sc, 3)
+        cache_key = (needle_path, sc_key)
+        if cache_key in self.templates:
+            return self.templates[cache_key]
+
+        base_key = (needle_path, 1.0)
+        if base_key in self.templates:
+            base_bgr = self.templates[base_key]["bgr"]
+        else:
+            base_bgr = cv2.imread(needle_path, cv2.IMREAD_COLOR)
+            if base_bgr is None:
+                return None
+
+        if abs(sc_key - 1.0) > 0.005:
+            bh, bw = base_bgr.shape[:2]
+            nw = max(4, int(round(bw * sc_key)))
+            nh = max(4, int(round(bh * sc_key)))
+            interp = cv2.INTER_AREA if sc_key < 1.0 else cv2.INTER_CUBIC
+            bgr = cv2.resize(base_bgr, (nw, nh), interpolation=interp)
+        else:
+            bgr = base_bgr
+
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
         hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
         h, w = bgr.shape[:2]
 
         # Build face mask ignoring corner badges (top-right skill star, top-left glow, bottom-right badge)
-        # so both skilled and unskilled specialists of the same type match reliably
+        # so both skilled and unskilled specialists of the same type match reliably at any UI scale
         mask = np.ones((h, w), dtype=bool)
-        if h >= 35 and w >= 22:
-            mask[0:min(16, h), max(0, w - 14):w] = False
-            mask[0:min(10, h), 0:min(10, w)] = False
-            mask[max(0, h - 10):h, max(0, w - 10):w] = False
+        if h >= max(20, int(round(35 * sc_key))) and w >= max(14, int(round(22 * sc_key))):
+            tr_h = min(h, max(6, int(round(16 * sc_key))))
+            tr_w = max(0, w - max(6, int(round(14 * sc_key))))
+            tl_h = min(h, max(4, int(round(10 * sc_key))))
+            tl_w = min(w, max(4, int(round(10 * sc_key))))
+            br_h = max(0, h - max(4, int(round(10 * sc_key))))
+            br_w = max(0, w - max(4, int(round(10 * sc_key))))
+            mask[0:tr_h, tr_w:w] = False
+            mask[0:tl_h, 0:tl_w] = False
+            mask[br_h:h, br_w:w] = False
 
         masked_bgr = bgr[mask].astype(np.float32).ravel()
         masked_bgr -= masked_bgr.mean()
@@ -166,6 +199,7 @@ class BotEngine:
             "gray": gray,
             "h": h,
             "w": w,
+            "scale": sc_key,
             "mask": mask,
             "masked_bgr": masked_bgr,
             "masked_norm": masked_norm,
@@ -174,8 +208,72 @@ class BotEngine:
             "masked_sat": float(hsv[:, :, 1][mask].mean()),
             "masked_val": float(hsv[:, :, 2][mask].mean()),
         }
-        self.templates[needle_path] = tpl
+        self.templates[cache_key] = tpl
         return tpl
+
+    def _effective_conf(self, base_conf):
+        """Slightly relaxes template threshold when UI is rescaled (interpolation blur reduces peak correlation by ~0.04)."""
+        if abs(self.ui_scale - 1.0) > 0.02:
+            return max(0.50, float(base_conf) - 0.05)
+        return float(base_conf)
+
+    def _detect_ui_scale(self, image_name, haystack_img, min_confidence=0.66):
+        """
+        Detects the actual UI scale factor on the target computer (handles 75%-200% Windows DPI,
+        browser zoom, and TSO Auto UI scaling). Fast-paths immediately when 1.0x already scores >= 0.84.
+        Returns (scale, Point_or_None, score).
+        """
+        full_path = os.path.join(self.script_dir, image_name)
+        if not os.path.exists(full_path):
+            return self.ui_scale, None, 0.0
+
+        # Fast-path: check current ui_scale (default 1.0) first
+        pos0, score0 = self._opencv_locate(full_path, haystack_img, confidence=0.0, scale=self.ui_scale)
+        if pos0 and score0 >= 0.84:
+            return self.ui_scale, pos0, float(score0)
+
+        best_scale = self.ui_scale
+        best_pos = pos0
+        best_score = float(score0 or 0.0)
+
+        coarse_scales = [
+            1.0, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
+            1.05, 1.10, 1.15, 1.20, 1.25, 1.33, 1.40, 1.50, 1.60, 1.75, 2.00,
+        ]
+        hh, hw = haystack_img.shape[:2]
+        for sc in coarse_scales:
+            tpl = self._load_template(full_path, scale=sc)
+            if tpl is None or hh < tpl["h"] or hw < tpl["w"]:
+                continue
+            pos, sc_val = self._opencv_locate(full_path, haystack_img, confidence=0.0, scale=sc)
+            if pos and sc_val > best_score:
+                best_score = float(sc_val)
+                best_scale = float(sc)
+                best_pos = pos
+
+        # Fine refinement around best peak (+/- 0.03)
+        for delta in (-0.03, -0.015, 0.015, 0.03):
+            sc = round(best_scale + delta, 3)
+            if sc < 0.60 or sc > 2.20:
+                continue
+            tpl = self._load_template(full_path, scale=sc)
+            if tpl is None or hh < tpl["h"] or hw < tpl["w"]:
+                continue
+            pos, sc_val = self._opencv_locate(full_path, haystack_img, confidence=0.0, scale=sc)
+            if pos and sc_val > best_score:
+                best_score = float(sc_val)
+                best_scale = float(sc)
+                best_pos = pos
+
+        if best_score >= min_confidence:
+            return best_scale, best_pos, best_score
+        return self.ui_scale, None, best_score
+
+    def _set_ui_scale(self, new_scale):
+        """Sets the active UI scale and updates scale-dependent scroll metrics."""
+        clamped = max(0.60, min(2.20, float(new_scale)))
+        self.ui_scale = round(clamped, 3)
+        self.scroll_step_y = max(60, int(round(140 * self.ui_scale)))
 
     def _verify_patch(self, patch_bgr, tpl, min_color_score=0.68, check_active_color=True, use_face_mask=False, min_sat_ratio=0.42, min_val_ratio=0.62):
         """Verifies BGR correlation (optionally ignoring corner badges) and rejects greyed-out busy units."""
@@ -215,13 +313,15 @@ class BotEngine:
 
         return True, color_score
 
-    def _opencv_locate_all(self, needle_path, haystack_img, confidence=0.75):
+    def _opencv_locate_all(self, needle_path, haystack_img, confidence=0.75, scale=None):
         """Returns ALL unique matches found in the haystack."""
         try:
-            tpl = self._load_template(needle_path)
+            tpl = self._load_template(needle_path, scale=scale)
             if tpl is None: return []
             
             h, w = tpl["h"], tpl["w"]
+            if haystack_img.shape[0] < h or haystack_img.shape[1] < w:
+                return []
             res = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
             loc = np.where(res >= confidence)
             
@@ -232,23 +332,26 @@ class BotEngine:
             # Sort by score descending (NMS) so exact peak centers win
             scores = res[loc]
             order = np.argsort(scores)[::-1]
+            nms_r = max(12, self._s(20))
             points = []
             for idx in order:
                 center_x = int(loc[1][idx]) + w // 2
                 center_y = int(loc[0][idx]) + h // 2
-                if not any(abs(center_x - p[0]) < 20 and abs(center_y - p[1]) < 20 for p in points):
+                if not any(abs(center_x - p[0]) < nms_r and abs(center_y - p[1]) < nms_r for p in points):
                     points.append((center_x, center_y))
             return points
         except Exception:
             return []
 
-    def _opencv_locate(self, needle_path, haystack_img, confidence=0.75, haystack_gray=None, check_active_color=False):
+    def _opencv_locate(self, needle_path, haystack_img, confidence=0.75, haystack_gray=None, check_active_color=False, scale=None):
         """Reliable full-BGR template search with optional active-color (non-greyed-out) check."""
         try:
-            tpl = self._load_template(needle_path)
+            tpl = self._load_template(needle_path, scale=scale)
             if tpl is None: return None, 0.0
             
             h, w = tpl["h"], tpl["w"]
+            if haystack_img.shape[0] < h or haystack_img.shape[1] < w:
+                return None, 0.0
             res_bgr = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
             _, max_val, _, max_loc = cv2.minMaxLoc(res_bgr)
             
@@ -292,25 +395,38 @@ class BotEngine:
         if relief_move:
             self.backend.move_rel(20, 20, duration=0.02)
 
-    def find_image(self, image_name, timeout=1.0, confidence=0.80, on_status=None):
-        """Searches for an image without clicking it. Returns Point or False."""
+    def find_image(self, image_name, timeout=1.0, confidence=0.80, on_status=None, region=None, auto_scale=False):
+        """Searches for an image without clicking it. Returns Point (in full screenshot coords) or False."""
         full_path = os.path.join(self.script_dir, image_name)
         if not os.path.exists(full_path):
             return False
 
+        eff_conf = self._effective_conf(confidence)
         start_time = time.time()
         while True:
             if self.check_failsafe(): return False
-            haystack_img = self.backend.screenshot_bgr()
-            pos, score = self._opencv_locate(full_path, haystack_img, confidence=confidence)
-            if pos and score >= confidence and pos.x >= self.ignore_left:
-                return pos
+            ox, oy = (int(region[0]), int(region[1])) if region else (0, 0)
+            haystack_img = self.backend.screenshot_bgr(region=region) if region else self.backend.screenshot_bgr()
+            if auto_scale:
+                sc, pos, score = self._detect_ui_scale(image_name, haystack_img, min_confidence=eff_conf)
+                if pos and score >= eff_conf:
+                    abs_pos = Point(ox + pos.x, oy + pos.y)
+                    if abs_pos.x >= self.ignore_left:
+                        if abs(sc - self.ui_scale) > 0.01:
+                            self._set_ui_scale(sc)
+                        return abs_pos
+            else:
+                pos, score = self._opencv_locate(full_path, haystack_img, confidence=eff_conf)
+                if pos and score >= eff_conf:
+                    abs_pos = Point(ox + pos.x, oy + pos.y)
+                    if abs_pos.x >= self.ignore_left:
+                        return abs_pos
             if time.time() - start_time >= timeout:
                 break
             self.sleep_with_failsafe(0.03)
         return False
 
-    def find_and_click(self, image_name, timeout=5, offset_x=0, offset_y=0, confidence=0.80, ready_indicator=None, on_status=None):
+    def find_and_click(self, image_name, timeout=5, offset_x=0, offset_y=0, confidence=0.80, ready_indicator=None, on_status=None, region=None, auto_scale=False):
         """Fast search & click with color verification, optional smart submenu early-exit, and ESC."""
         if on_status: on_status(f"Szukam: {image_name}...")
         
@@ -325,6 +441,8 @@ class BotEngine:
 
         # Reject greyed-out disabled states on send button and explorer treasure skill buttons
         check_active = (image_name == "wyslij_zielony.png" or image_name.endswith("_poszukiwania.png"))
+        eff_conf = self._effective_conf(confidence)
+        ready_conf = self._effective_conf(0.72)
         start_time = time.time()
         ready_seen_at = None
         self._last_find_confirmed_ready = False
@@ -333,35 +451,42 @@ class BotEngine:
         while time.time() - start_time < timeout:
             if self.check_failsafe(): return False
             
-            haystack_img = self.backend.screenshot_bgr()
+            ox, oy = (int(region[0]), int(region[1])) if region else (0, 0)
+            haystack_img = self.backend.screenshot_bgr(region=region) if region else self.backend.screenshot_bgr()
             haystack_gray = cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
-            pos, score = self._opencv_locate(
-                full_path, haystack_img, confidence=confidence,
-                haystack_gray=haystack_gray, check_active_color=check_active
-            )
+            if auto_scale and not check_active:
+                sc, pos, score = self._detect_ui_scale(image_name, haystack_img, min_confidence=eff_conf)
+                if pos and score >= eff_conf and abs(sc - self.ui_scale) > 0.01:
+                    self._set_ui_scale(sc)
+            else:
+                pos, score = self._opencv_locate(
+                    full_path, haystack_img, confidence=eff_conf,
+                    haystack_gray=haystack_gray, check_active_color=check_active
+                )
             if score is not None and score > self._last_find_best_score:
                 self._last_find_best_score = float(score)
             
-            if pos and score >= confidence:
-                if pos.x < self.ignore_left:
+            if pos and score >= eff_conf:
+                abs_pos = Point(ox + pos.x, oy + pos.y)
+                if abs_pos.x < self.ignore_left:
                     if on_status: on_status(f"Pominięto (Strefa Powiadomień): {image_name}")
                     continue
                     
-                final_x = pos.x + offset_x + self.offset_x
-                final_y = pos.y + offset_y + self.offset_y
+                final_x = abs_pos.x + offset_x + self.offset_x
+                final_y = abs_pos.y + offset_y + self.offset_y
                 
                 if on_status: on_status(f"Klikam: {image_name} na ({final_x}, {final_y})")
                 
                 self.stable_click(final_x, final_y, on_status=on_status)
-                return pos
+                return abs_pos
             
             # Smart early-exit: wait 0.50s after ready_indicator (krotkie_poszukiwania.png) is visible
             # so submenu animations fully settle before confirming the target skill is absent/locked.
             if ready_path:
                 r_pos, r_score = self._opencv_locate(
-                    ready_path, haystack_img, confidence=0.72, haystack_gray=haystack_gray
+                    ready_path, haystack_img, confidence=ready_conf, haystack_gray=haystack_gray
                 )
-                if r_pos and r_score >= 0.72:
+                if r_pos and r_score >= ready_conf:
                     if ready_seen_at is None:
                         ready_seen_at = time.time()
                     elif time.time() - ready_seen_at >= 0.50:
@@ -369,31 +494,48 @@ class BotEngine:
                         return False
             
             if on_status and score is not None:
-                on_status(f"Szukam: {image_name} ({int(score*100)}%) - [Cel: >{int(confidence*100)}%]")
+                on_status(f"Szukam: {image_name} ({int(score*100)}%) - [Cel: >{int(eff_conf*100)}%]")
             
             self.sleep_with_failsafe(0.03)
             
         return False
 
-    def _compute_scroll_pos(self, ekipa_pos, pin_pos, star_pos):
-        """Calculates a point reliably inside the Star Menu scrollable grid."""
+    def _is_valid_star_pin(self, ekipa_pos, pin_pos):
+        """Validates that a detected pin icon sits in the Star Menu's top-right header relative to ekipa_pos."""
+        if not ekipa_pos or not pin_pos:
+            return False
+        dx = pin_pos.x - ekipa_pos.x
+        dy = ekipa_pos.y - pin_pos.y
+        return (
+            self._s(200) <= dx <= self._s(560)
+            and self._s(180) <= dy <= self._s(480)
+        )
+
+    def _pin_search_region(self, ekipa_pos):
+        """Returns the tight Star Menu top-right header ROI where pinezka/pinezka_on MUST appear."""
         screen_w, screen_h = self.backend.size()
-        if ekipa_pos and pin_pos:
-            scroll_x = (ekipa_pos.x + pin_pos.x) // 2
-            if ekipa_pos.y - pin_pos.y > 150:
-                # Tabs are at the bottom of the Star Menu
-                scroll_y = (ekipa_pos.y + pin_pos.y) // 2
-            else:
-                # Tabs are at the top of the Star Menu (below title bar)
-                scroll_y = ekipa_pos.y + 120
+        x0 = max(0, int(ekipa_pos.x) + self._s(220))
+        x1 = min(screen_w, int(ekipa_pos.x) + self._s(550))
+        y0 = max(0, int(ekipa_pos.y) - self._s(470))
+        y1 = min(screen_h, int(ekipa_pos.y) - self._s(190))
+        if x1 - x0 < 40 or y1 - y0 < 40:
+            return None
+        return (x0, y0, x1 - x0, y1 - y0)
+
+    def _compute_scroll_pos(self, ekipa_pos, pin_pos, star_pos):
+        """Calculates a point reliably inside the Star Menu scrollable grid (ALWAYS above bottom tabs)."""
+        screen_w, screen_h = self.backend.size()
+        valid_pin = pin_pos if self._is_valid_star_pin(ekipa_pos, pin_pos) else None
+        if ekipa_pos and valid_pin:
+            scroll_x = (ekipa_pos.x + valid_pin.x) // 2
+            scroll_y = (ekipa_pos.y + valid_pin.y) // 2
         elif ekipa_pos:
-            scroll_x = ekipa_pos.x + 140
-            scroll_y = ekipa_pos.y + 120
-            if star_pos and scroll_y > star_pos.y - 60:
-                scroll_y = max(100, ekipa_pos.y - 120)
+            # In TSO, Star Menu tabs (Ekipa) are ALWAYS at the bottom of the Star Menu!
+            scroll_x = ekipa_pos.x + self._s(155)
+            scroll_y = ekipa_pos.y - self._s(165)
         elif star_pos:
             scroll_x = star_pos.x
-            scroll_y = max(100, star_pos.y - 200)
+            scroll_y = max(100, star_pos.y - self._s(220))
         else:
             scroll_x = screen_w // 2
             scroll_y = screen_h // 2
@@ -403,37 +545,33 @@ class BotEngine:
         return Point(scroll_x, scroll_y)
 
     def _compute_menu_roi(self, ekipa_pos, pin_pos, star_pos):
-        """Calculates a tight, accurate (x, y, w, h) ROI wrapping the 9x4 Star Menu specialist grid."""
+        """Calculates a tight, scale-aware (x, y, w, h) ROI wrapping the 9x4 Star Menu specialist grid."""
         screen_w, screen_h = self.backend.size()
         if not ekipa_pos:
             return None, Point(min(screen_w - 50, max(50, screen_w // 2)), 100)
 
-        # In TSO 9x4 Star Menu: Col 1 is ~80px left of ekipa tab; Col 9 is just left of pin_pos
-        left = max(0, int(ekipa_pos.x) - 135)
-        if pin_pos:
-            right = min(screen_w, max(int(pin_pos.x) + 35, int(ekipa_pos.x) + 435))
-        else:
-            right = min(screen_w, int(ekipa_pos.x) + 450)
+        valid_pin = pin_pos if self._is_valid_star_pin(ekipa_pos, pin_pos) else None
 
-        if pin_pos and (ekipa_pos.y - pin_pos.y > 150):
-            # Tabs at bottom of Star Menu (confirmed layout: pin top-right, ekipa bottom-left)
-            top = max(0, int(pin_pos.y) + 38)
-            bottom = min(screen_h, int(ekipa_pos.y) - 18)
+        # In TSO 9x4 Star Menu: Col 1 is ~135px left of ekipa tab; Col 9 is just left of pin_pos (+435px right of ekipa)
+        left = max(0, int(ekipa_pos.x) - self._s(135))
+        if valid_pin:
+            right = min(screen_w, max(int(valid_pin.x) + self._s(35), int(ekipa_pos.x) + self._s(435)))
+            top = max(0, int(valid_pin.y) + self._s(38))
+            bottom = min(screen_h, int(ekipa_pos.y) - self._s(18))
         else:
-            # Tabs at top of Star Menu fallback
-            top = max(0, int(ekipa_pos.y) + 2)
-            bottom = min(screen_h, int(ekipa_pos.y) + 340)
-            if star_pos and (star_pos.y - ekipa_pos.y <= 150):
-                top = max(0, int(ekipa_pos.y) - 320)
-                bottom = max(top + 120, int(ekipa_pos.y) - 15)
+            # Tabs are ALWAYS at the bottom of the Star Menu in TSO -> grid is strictly ABOVE ekipa_pos!
+            right = min(screen_w, int(ekipa_pos.x) + self._s(445))
+            top = max(0, int(ekipa_pos.y) - self._s(320))
+            bottom = min(screen_h, max(top + self._s(160), int(ekipa_pos.y) - self._s(18)))
 
-        rw = max(250, right - left)
-        rh = max(160, bottom - top)
+        rw = max(self._s(250), right - left)
+        rh = max(self._s(160), bottom - top)
         roi = (left, top, min(rw, screen_w - left), min(rh, screen_h - top))
 
         # Neutral park position safely outside the Star Menu so hover tooltips NEVER cover columns 2-8!
-        park_x = right + 40 if (right + 40) < (screen_w - 40) else max(40, left - 40)
-        park_y = max(60, min(screen_h - 60, top + 20))
+        park_margin = self._s(40)
+        park_x = right + park_margin if (right + park_margin) < (screen_w - 40) else max(40, left - park_margin)
+        park_y = max(60, min(screen_h - 60, top + self._s(20)))
         return roi, Point(park_x, park_y)
 
     def _grab_menu_bgr(self):
@@ -515,13 +653,14 @@ class BotEngine:
         if not candidates:
             return []
         reverse_rows = (bot_type == "geologist")
-        # Sort primarily by Y to cluster into visual rows (tolerance 28px handles slight icon crop variance)
+        # Sort primarily by Y to cluster into visual rows (tolerance scales with ui_scale)
+        row_tol = max(14, self._s(28))
         by_y = sorted(candidates, key=lambda c: c["y"], reverse=reverse_rows)
         rows = []
         for cand in by_y:
             placed = False
             for row in rows:
-                if abs(cand["y"] - row["y"]) <= 28:
+                if abs(cand["y"] - row["y"]) <= row_tol:
                     row["items"].append(cand)
                     placed = True
                     break
@@ -541,10 +680,14 @@ class BotEngine:
         roi_bgr, ox, oy = self._grab_menu_bgr()
         roi_gray = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
         
-        # Pre-filter (0.55) + masked BGR face verification (0.68) catches pale/unstarred explorers reliably
+        # Pre-filter + masked BGR face verification catches pale/unstarred explorers reliably
         # while staying well above max cross-explorer confusion (0.514) and rejecting greyed-out busy units.
-        gray_min_conf = 0.55
-        color_min_conf = 0.68
+        # Slightly relax by 0.05 when UI is rescaled (interpolation blur lowers raw correlation slightly).
+        scaled_ui = abs(self.ui_scale - 1.0) > 0.02
+        gray_min_conf = 0.50 if scaled_ui else 0.55
+        color_min_conf = 0.62 if scaled_ui else 0.68
+        nms_radius = max(12, self._s(22))
+        slot_radius = max(14, self._s(25))
         best_match = {"score": 0.0, "file": ""}
         raw_candidates = []
         
@@ -582,7 +725,7 @@ class BotEngine:
                 lx = int(loc[1][idx])
                 cx = lx + w // 2
                 cy = ly + h // 2
-                if any(abs(cx - p[0]) < 22 and abs(cy - p[1]) < 22 for p in tpl_peaks):
+                if any(abs(cx - p[0]) < nms_radius and abs(cy - p[1]) < nms_radius for p in tpl_peaks):
                     continue
                 tpl_peaks.append((cx, cy))
                 
@@ -611,11 +754,11 @@ class BotEngine:
                     "score": color_score,
                 })
         
-        # Cross-template deduplication: per grid slot (25px), keep the highest-scoring template
+        # Cross-template deduplication: per grid slot, keep the highest-scoring template
         raw_candidates.sort(key=lambda c: c["score"], reverse=True)
         unique_slots = []
         for cand in raw_candidates:
-            if any(abs(cand["x"] - u["x"]) < 25 and abs(cand["y"] - u["y"]) < 25 for u in unique_slots):
+            if any(abs(cand["x"] - u["x"]) < slot_radius and abs(cand["y"] - u["y"]) < slot_radius for u in unique_slots):
                 continue
             if self.is_blacklisted(cand["x"], cand["y"]):
                 continue
@@ -648,21 +791,27 @@ class BotEngine:
         return plik, pos
 
     def _is_star_menu_x(self, mx, my):
-        """Returns True if an X close button coordinate belongs to the Star Menu itself (right of pin_pos)."""
-        if not self.star_menu_pin_pos:
-            return False
-        # Star Menu X always sits immediately to the RIGHT of the pin icon (+15..+55px, same Y +/-28px)
-        dx = mx - self.star_menu_pin_pos.x
-        return -5 <= dx <= 60 and abs(my - self.star_menu_pin_pos.y) < 28
+        """Returns True if an X close button coordinate belongs to the Star Menu itself (never close Star Menu!)."""
+        if self.star_menu_pin_pos:
+            # Star Menu X always sits immediately to the RIGHT of the pin icon (+15..+60px scaled, same Y +/-30px)
+            dx = mx - self.star_menu_pin_pos.x
+            if -self._s(8) <= dx <= self._s(68) and abs(my - self.star_menu_pin_pos.y) < self._s(32):
+                return True
+        if self.menu_roi:
+            rx, ry, rw, rh = self.menu_roi
+            # Even without pin_pos, Star Menu X sits right above the top-right corner of menu_roi
+            if (rx + rw - self._s(70)) <= mx <= (rx + rw + self._s(55)) and (ry - self._s(75)) <= my <= (ry + self._s(10)):
+                return True
+        return False
 
     def _find_specialist_popup_x(self):
         """Returns the (x, y) of an open specialist popup's X close button, or None if no popup is open."""
         screen_w, screen_h = self.backend.size()
-        cap_h = int(screen_h * 0.68)
+        cap_h = int(screen_h * 0.85)
         haystack = self.backend.screenshot_bgr(region=(0, 0, screen_w, cap_h))
         ui_x_path = os.path.join(self.script_dir, self.UI_X)
-        matches = self._opencv_locate_all(ui_x_path, haystack, confidence=0.58)
-        popup_xs = [pt for pt in matches if not self._is_star_menu_x(pt[0], pt[1]) and pt[1] < screen_h * 0.65]
+        matches = self._opencv_locate_all(ui_x_path, haystack, confidence=self._effective_conf(0.58))
+        popup_xs = [pt for pt in matches if not self._is_star_menu_x(pt[0], pt[1]) and pt[1] < screen_h * 0.82]
         if not popup_xs:
             return None
         popup_xs.sort(key=lambda pt: pt[1])
@@ -692,10 +841,10 @@ class BotEngine:
             screen_w, screen_h = self.backend.size()
             haystack = self.backend.screenshot_bgr()
             ui_x_path = os.path.join(self.script_dir, self.UI_X)
-            matches = self._opencv_locate_all(ui_x_path, haystack, confidence=0.53)
+            matches = self._opencv_locate_all(ui_x_path, haystack, confidence=self._effective_conf(0.53))
             required_matches = 1 if idx > 0 else 2
             if len(matches) >= required_matches:
-                specialist_close_buttons = [pt for pt in matches if pt[1] < screen_h * 0.60 and not self._is_star_menu_x(pt[0], pt[1])]
+                specialist_close_buttons = [pt for pt in matches if pt[1] < screen_h * 0.80 and not self._is_star_menu_x(pt[0], pt[1])]
                 if specialist_close_buttons:
                     specialist_close_buttons.sort(key=lambda pt: pt[1])
                     tx, ty = specialist_close_buttons[0]
@@ -837,6 +986,7 @@ class BotEngine:
         self.blacklisted_coords = []
         self.pass_blacklist = []
         self.scroll_step_idx = 0
+        self._set_ui_scale(1.0)
         self.menu_roi = None
         self.park_pos = None
         self.star_menu_pin_pos = None
@@ -853,46 +1003,80 @@ class BotEngine:
             if not ok:
                 self._log(f"ERROR CDP: {conn_msg}")
                 return conn_msg
-            self._log(f"CDP attached: viewport={self.backend.size()}, url={getattr(self.backend, '_tab_url', '')}")
+            self._log(
+                f"CDP attached: img={self.backend.size()}, css={getattr(self.backend, '_css_viewport', None)}, "
+                f"dpr={getattr(self.backend, '_dpr', 1.0)}, url={getattr(self.backend, '_tab_url', '')}"
+            )
         
-        if on_status: on_status("Bot startuje...")
+        if on_status: on_status("Bot startuje (kalibracja widoku)...")
         if self.check_failsafe(): return "Zatrzymano (ESC)"
         
-        # Check if Star Menu is already open (Ekipa tab visible) before clicking Star button
-        already_open = self.find_image(self.UI_EKIPA, timeout=0.5, confidence=0.70, on_status=on_status)
-        if already_open:
-            if on_status: on_status("Menu Gwiazdy jest już otwarte.")
-            star_pos = self.find_image(self.UI_STAR, timeout=0.5, confidence=0.70, on_status=on_status)
+        # 1. Check if Star Menu is already open (Ekipa tab visible) with automatic UI-scale calibration!
+        ekipa_pos = self.find_image(self.UI_EKIPA, timeout=0.6, confidence=0.68, on_status=on_status, auto_scale=True)
+        star_pos = None
+        if ekipa_pos:
+            if on_status: on_status(f"Menu Gwiazdy jest już otwarte (skala UI: {int(round(self.ui_scale * 100))}%).")
+            star_pos = self.find_image(self.UI_STAR, timeout=0.4, confidence=0.68, on_status=on_status)
         else:
-            star_pos = self.find_and_click(self.UI_STAR, timeout=10, confidence=0.70, on_status=on_status)
+            star_pos = self.find_and_click(self.UI_STAR, timeout=10, confidence=0.68, on_status=on_status, auto_scale=True)
             if not star_pos:
-                self._log("ERROR: Could not find gwiazda.png")
-                return "Nie znaleziono Menu Gwiazdy"
-            self.sleep_with_failsafe(0.45)
+                self._log(f"ERROR: Could not find gwiazda.png (screen={self.backend.size()}, ui_scale={self.ui_scale})")
+                return "Nie znaleziono Menu Gwiazdy (upewnij się, że gra jest w pełni załadowana i widoczna)."
+            # Move cursor slightly away from star button so tooltip never overlaps the opening Star Menu
+            self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
+            # Wait patiently (up to 4.5s) for Star Menu to finish rendering on slower PCs & refine ui_scale on ekipa.png!
+            ekipa_pos = self.find_image(self.UI_EKIPA, timeout=4.5, confidence=0.68, on_status=on_status, auto_scale=True)
+            if not ekipa_pos:
+                # Retry clicking Star once in case first click only focused the browser/canvas
+                self._log("WARN: ekipa.png not visible after first star click -> retrying star click")
+                self.stable_click(star_pos.x + self.offset_x, star_pos.y + self.offset_y, on_status=on_status)
+                self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
+                ekipa_pos = self.find_image(self.UI_EKIPA, timeout=4.0, confidence=0.68, on_status=on_status, auto_scale=True)
 
-        # ENSURE PIN IS ON (locate WITHOUT clicking if already pinned!)
-        pin_pos = self.find_image(self.UI_PIN_ON, timeout=0.7, confidence=0.72, on_status=on_status)
+        if not ekipa_pos:
+            self._log(f"ERROR: Could not find ekipa.png after opening Star Menu (star={star_pos}, ui_scale={self.ui_scale})")
+            return "Otwarto Menu Gwiazdy, ale nie znaleziono zakładki Ekipa. Sprawdź skalę gry lub przybliżenie przeglądarki."
+
+        # 2. ENSURE PIN IS ON — search ONLY in the Star Menu's top-right header box relative to ekipa_pos
+        # so we NEVER accidentally click a golden roof/building on the island map!
+        pin_roi = self._pin_search_region(ekipa_pos)
+        pin_pos = self.find_image(self.UI_PIN_ON, timeout=0.6, confidence=0.68, on_status=on_status, region=pin_roi)
         if pin_pos:
             if on_status: on_status("Menu jest już przypięte.")
         else:
-            pin_pos = self.find_and_click(self.UI_PIN_OFF, timeout=1.5, confidence=0.72, on_status=on_status)
+            pin_pos = self.find_and_click(self.UI_PIN_OFF, timeout=1.6, confidence=0.68, on_status=on_status, region=pin_roi)
             if not pin_pos:
-                if on_status: on_status("Nie udało się przypiąć menu (może już jest?)")
+                if on_status: on_status("Nie wykryto pinezki — kontynuuję z obliczoną geometrią Menu Gwiazdy.")
             if self.check_failsafe(): return "Zatrzymano (ESC)"
 
-        self.star_menu_pin_pos = pin_pos
+        # Validate pin geometry & cross-check ui_scale from known 1.0x Star Menu dimensions (dx=388, dy=351)
+        if self._is_valid_star_pin(ekipa_pos, pin_pos):
+            self.star_menu_pin_pos = pin_pos
+            dx_ratio = (pin_pos.x - ekipa_pos.x) / 388.0
+            dy_ratio = (ekipa_pos.y - pin_pos.y) / 351.0
+            if 0.65 <= dx_ratio <= 2.15 and 0.65 <= dy_ratio <= 2.15 and abs(dx_ratio - dy_ratio) <= 0.10:
+                geom_scale = (dx_ratio + dy_ratio) / 2.0
+                if abs(geom_scale - self.ui_scale) > 0.02:
+                    self._log(f"Refined ui_scale from Star Menu geometry: {self.ui_scale:.3f} -> {geom_scale:.3f}")
+                    self._set_ui_scale(geom_scale)
+        else:
+            self._log(f"WARN: Ignoring invalid/missing pin_pos={pin_pos} relative to ekipa={ekipa_pos}")
+            pin_pos = None
+            self.star_menu_pin_pos = None
 
-        ekipa_pos = self.find_and_click(self.UI_EKIPA, timeout=3, confidence=0.70, on_status=on_status)
-        if not ekipa_pos:
-            self._log("ERROR: Could not find ekipa.png")
-            return "Nie znaleziono zakładki Ekipa. Czy Menu Gwiazdy jest otwarte?"
-            
-        self.sleep_with_failsafe(0.25)
+        # 3. Click Ekipa tab to guarantee specialists list is active
+        self.stable_click(ekipa_pos.x + self.offset_x, ekipa_pos.y + self.offset_y, on_status=on_status)
+        self.sleep_with_failsafe(0.30)
         
         scroll_pos = self._compute_scroll_pos(ekipa_pos, pin_pos, star_pos)
         self.menu_roi, self.park_pos = self._compute_menu_roi(ekipa_pos, pin_pos, star_pos)
-        self._log(f"Geometry: star={star_pos}, pin={pin_pos}, ekipa={ekipa_pos}, scroll={scroll_pos}, roi={self.menu_roi}, park={self.park_pos}")
-        if on_status: on_status(f"Obszar Menu Gwiazdy gotowy (lag: {'0.05s TURBO' if self.turbo_mode else f'{self.lag_buffer:.1f}s'})")
+        self._park_cursor()
+        self._log(
+            f"Geometry: ui_scale={self.ui_scale:.3f}, screen={self.backend.size()}, star={star_pos}, "
+            f"pin={pin_pos}, ekipa={ekipa_pos}, scroll={scroll_pos}, roi={self.menu_roi}, park={self.park_pos}"
+        )
+        scale_note = f", skala: {int(round(self.ui_scale * 100))}%" if abs(self.ui_scale - 1.0) > 0.02 else ""
+        if on_status: on_status(f"Obszar Menu Gwiazdy gotowy (lag: {'0.05s TURBO' if self.turbo_mode else f'{self.lag_buffer:.1f}s'}{scale_note})")
         
         bot_type = config.get("type", "explorer")
         if bot_type == "geologist":
@@ -992,32 +1176,70 @@ class BotEngine:
     # ==================================================================
 
     @staticmethod
-    def detect_pinky_collectibles(img_bgr, tolerance=30, target_bgr=(255, 0, 255), min_area=2, dedup_radius=18):
-        """Finds magenta (#FF00FF) collectible centroids in a BGR screenshot (Pinky Clicker algorithm)."""
-        tol = int(tolerance)
+    def detect_pinky_collectibles(img_bgr, tolerance=30, target_bgr=(255, 0, 255), min_area=1.5, dedup_radius=18):
+        """
+        Finds Pinky magenta (#FF00FF) collectible centroids in a BGR screenshot.
+        Combines strict BGR matching with vivid-magenta HSV + channel-dominance matching so
+        zoomed-out, anti-aliased, or GPU/DPI-filtered Pinky collectibles are reliably caught
+        without false positives on medieval terrain/roofs.
+        """
+        tol = max(5, min(90, int(tolerance)))
+        # 1. Exact BGR box around #FF00FF
         lower = np.array([max(0, c - tol) for c in target_bgr], dtype=np.uint8)
         upper = np.array([min(255, c + tol) for c in target_bgr], dtype=np.uint8)
-        mask = cv2.inRange(img_bgr, lower, upper)
-        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        mask_bgr = cv2.inRange(img_bgr, lower, upper)
+
+        # 2. Anti-aliased / shaded vivid-magenta HSV + R/B dominance over G
+        hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+        hue_margin = max(6, min(14, int(tol * 0.30)))
+        min_sat = max(125, 220 - tol * 2)
+        min_val = max(125, 215 - tol * 2)
+        mask_hsv = cv2.inRange(
+            hsv,
+            np.array([max(132, 150 - hue_margin), min_sat, min_val], dtype=np.uint8),
+            np.array([min(168, 150 + hue_margin), 255, 255], dtype=np.uint8),
+        )
+        # Ensure BOTH Blue and Red channels strongly dominate Green (pure magenta signature)
+        b_ch = img_bgr[:, :, 0].astype(np.int16)
+        g_ch = img_bgr[:, :, 1].astype(np.int16)
+        r_ch = img_bgr[:, :, 2].astype(np.int16)
+        min_dom = max(75, 165 - tol * 2)
+        dom_mask = ((np.minimum(b_ch, r_ch) - g_ch) >= min_dom).astype(np.uint8) * 255
+        mask = cv2.bitwise_or(mask_bgr, cv2.bitwise_and(mask_hsv, dom_mask))
+
+        # Merge fragmented 1-2px anti-aliased pixels belonging to the same collectible
+        kernel = np.ones((3, 3), np.uint8)
+        mask_closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+
+        contours, _ = cv2.findContours(mask_closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
         # Sort larger contours first so centroids of main blobs win deduplication
         contours = sorted(contours, key=cv2.contourArea, reverse=True)
         points = []
         for cnt in contours:
-            if cv2.contourArea(cnt) > min_area:
+            area = cv2.contourArea(cnt)
+            x, y, bw, bh = cv2.boundingRect(cnt)
+            px_count = int(cv2.countNonZero(mask[y:y + bh, x:x + bw]))
+            if area >= min_area or px_count >= 3:
                 m = cv2.moments(cnt)
                 if m["m00"] != 0:
                     cx = int(m["m10"] / m["m00"])
                     cy = int(m["m01"] / m["m00"])
-                    if not any(abs(cx - px) < dedup_radius and abs(cy - py) < dedup_radius for px, py in points):
-                        points.append((cx, cy))
+                else:
+                    cx = x + bw // 2
+                    cy = y + bh // 2
+                if not any(abs(cx - px) < dedup_radius and abs(cy - py) < dedup_radius for px, py in points):
+                    points.append((cx, cy))
         # Sort top-to-bottom, left-to-right for clean sweep
         points.sort(key=lambda pt: (pt[1] // 40, pt[0]))
         return points
 
     def _close_any_obstructing_window(self, on_status=None):
         """Closes any open popup/building window (ikona_x_zamknij.png) so collectibles aren't covered."""
-        pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.78)
+        pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.76)
+        if not pos and abs(self.ui_scale - 1.0) < 0.01:
+            # First-time fallback in collectibles-only sessions when UI scale hasn't been calibrated yet
+            pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.76, auto_scale=True)
         if pos:
             if on_status: on_status(f"Zamykam okno zasłaniające mapę ({pos.x}, {pos.y})...")
             self.stable_click(pos.x + self.offset_x, pos.y + self.offset_y, drag_protection=0.03)
@@ -1026,7 +1248,7 @@ class BotEngine:
         return False
 
     def test_scan_collectibles(self, tolerance=30):
-        """One-shot read-only scan of the current game view returning the count & coords of detected collectibles."""
+        """One-shot read-only scan of the current game view returning the count, coords & diagnostics."""
         mode_name = getattr(self.backend, "name", "desktop")
         if mode_name == "cdp":
             ok, err = self.backend.ensure_connected()
@@ -1034,12 +1256,26 @@ class BotEngine:
                 return {"ok": False, "count": 0, "message": err}
         try:
             img_bgr = self.backend.screenshot_bgr()
+            ih, iw = img_bgr.shape[:2]
             pts = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
+            if pts:
+                msg = f"Wykryto {len(pts)} znajdziek w bieżącym widoku ({iw}x{ih}, tolerancja ±{int(tolerance)})."
+            else:
+                hint = ""
+                if mode_name == "cdp":
+                    if not self.backend.is_pinky_installed():
+                        hint = " Rozszerzenie Pinky nie jest zainstalowane w profilu tła!"
+                    else:
+                        hint = " Jeśli znajdki nie świecą na różowo, kliknij 'Wyczyść cache i odśwież' i zbliż mapę."
+                else:
+                    hint = " Upewnij się, że okno gry jest widoczne, a znajdki świecą na różowo (#FF00FF)."
+                msg = f"Wykryto 0 znajdziek ({iw}x{ih}, tolerancja ±{int(tolerance)}).{hint}"
             return {
                 "ok": True,
                 "count": len(pts),
                 "points": pts[:30],
-                "message": f"Wykryto {len(pts)} znajdziek w bieżącym widoku (tolerancja ±{int(tolerance)})."
+                "viewport": [iw, ih],
+                "message": msg,
             }
         except Exception as e:
             return {"ok": False, "count": 0, "message": f"Błąd skanowania: {e}"}
@@ -1051,12 +1287,17 @@ class BotEngine:
 
         if sector_key is not None:
             if on_status: on_status(f"Sektor {sector_key}: przełączam widok...")
-            vw, vh = self.backend.size()
-            # Focus game canvas safely near upper-middle area (matching pinky_clicker.py)
-            self.stable_click(vw // 2, min(200, max(80, vh // 5)), drag_protection=0.02)
+            self._close_any_obstructing_window(on_status=on_status)
+            # In CDP mode, focus the WebGL <canvas> via JS so we NEVER accidentally open a building popup
+            focused_js = False
+            if hasattr(self.backend, "focus_game_canvas"):
+                focused_js = bool(self.backend.focus_game_canvas())
+            if not focused_js:
+                vw, vh = self.backend.size()
+                self.stable_click(vw // 2, min(200, max(80, vh // 5)), drag_protection=0.02)
             self.sleep_with_failsafe(0.08)
-            self.backend.press_key(str(sector_key), hold=0.08)
-            self.sleep_with_failsafe(0.55)
+            self.backend.press_key(str(sector_key), hold=0.09)
+            self.sleep_with_failsafe(0.60)
 
         if self.check_failsafe():
             return 0
@@ -1078,7 +1319,7 @@ class BotEngine:
             if on_status: on_status(f"{label}: brak znajdziek.")
             return 0
 
-        self._log(f"COLLECTIBLES {label}: found {len(points)} targets")
+        self._log(f"COLLECTIBLES {label}: found {len(points)} targets (img={vw}x{vh})")
         clicked = 0
         for idx, (px, py) in enumerate(points):
             if self.stop_requested or self.check_failsafe():
