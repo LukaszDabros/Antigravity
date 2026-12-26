@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt — Quiz | Szkoły Sióstr Prezentek w Krakowie</title>
+  <meta name="description"
+    content="Interaktywny quiz z okazji 8 grudnia — Niepokalanego Poczęcia NMP i Dnia Dziewcząt dla społeczności Szkół Sióstr Prezentek w Krakowie." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=5" />
+</head>
+
+<body>
+  <!-- Tło dekoracyjne w barwach szkoły (błękit maryjny, granat, złoto) + Canvas na konfetti -->
+  <div class="bg-ornament" aria-hidden="true"></div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Górny pasek nawigacyjny w barwach szkoły -->
+  <header class="topbar no-print">
+    <div class="school-ribbon" aria-hidden="true"></div>
+    <div class="container topbar-inner">
+      <a href="#top" class="brand" id="btn-brand-home" title="Powrót do ekranu startowego">
+        <span class="brand-crest" aria-hidden="true">
+          <svg viewBox="0 0 44 44" width="40" height="40" fill="none">
+            <defs>
+              <linearGradient id="crestGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#17305C" />
+                <stop offset="100%" stop-color="#2D6DB8" />
+              </linearGradient>
+            </defs>
+            <path d="M22 3L38 8.5V21C38 30.8 31.2 37.9 22 41C12.8 37.9 6 30.8 6 21V8.5L22 3Z" fill="url(#crestGrad)"
+              stroke="#D4A64A" stroke-width="2" />
+            <path
+              d="M22 10.5L24.5 17.3L31.6 18L26.1 22.6L27.8 29.6L22 25.8L16.2 29.6L17.9 22.6L12.4 18L19.5 17.3L22 10.5Z"
+              fill="#F6D57E" />
+            <circle cx="22" cy="34" r="1.8" fill="#B9DCFA" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>Szkoły Sióstr Prezentek w Krakowie</strong>
+          <small>ul. św. Jana 7 • 8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</small>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-sound-toggle" aria-pressed="true" title="Włącz / wyłącz dźwięki">
+          <span class="icon-btn-glyph" id="sound-icon">🔊</span>
+          <span class="icon-btn-label">Dźwięk</span>
+        </button>
+        <button type="button" class="icon-btn" id="btn-open-quotes" title="Inspirujące cytaty i życzenia">
+          <span class="icon-btn-glyph">✦</span>
+          <span class="icon-btn-label">Życzenia i Cytaty</span>
+        </button>
+        <a href="https://szkolyprezentekkrakow.pl/" target="_blank" rel="noopener noreferrer"
+          class="icon-btn icon-btn--link" title="Oficjalna strona szkół">
+          <span class="icon-btn-label">szkolyprezentekkrakow.pl ↗</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell no-print" id="top">
+    <!-- ==================== EKRAN 1: START I KONFIGURACJA ==================== -->
+    <section id="screen-start" class="screen screen--active" aria-labelledby="hero-title">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="pill pill--sky">✦ 8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</span>
+            <span class="pill pill--gold">Szkoły Sióstr Prezentek • 1627–2027</span>
+          </div>
+
+          <h1 id="hero-title" class="hero-title">
+            Niepokalane Poczęcie NMP<br />
+            i <em>Dzień Dziewcząt</em>
+          </h1>
+
+          <p class="hero-lead">
+            Świąteczny quiz w barwach <strong>Szkół Sióstr Prezentek w Krakowie</strong> — błękicie,
+            szkolnym granacie, bieli i złocie! Odkryjcie dziedzictwo <strong>bł. Matki Zofii Czeskiej</strong> (1627)
+            oraz niezwykłe historie dziewcząt i kobiet z Polski i ze świata: noblistek, artystek, mistrzyń sportu,
+            naukowczyń i bohaterek codziennej odwagi.
+          </p>
+
+          <div class="heritage-strip" aria-label="Wyróżniki quizu i szkoły">
+            <div class="heritage-item">
+              <span class="heritage-num">1627</span>
+              <span class="heritage-label">Pierwsza szkoła żeńska w Polsce (Kraków)</span>
+            </div>
+            <div class="heritage-item">
+              <span class="heritage-num">50</span>
+              <span class="heritage-label">Pytań w puli losowej o kobietach i szkołach</span>
+            </div>
+            <div class="heritage-item">
+              <span class="heritage-num">6</span>
+              <span class="heritage-label">Kategorii tematycznych dla uczniów</span>
+            </div>
+          </div>
+
+          <div class="school-colors-card" aria-label="Barwy i tradycja szkoły">
+            <div class="swatches" aria-hidden="true">
+              <span class="swatch swatch--sky" title="Błękit maryjny (strój dziewcząt)"></span>
+              <span class="swatch swatch--navy" title="Granat szkolny"></span>
+              <span class="swatch swatch--white" title="Galowa biel"></span>
+              <span class="swatch swatch--gold" title="Złoto 400-lecia tradycji"></span>
+            </div>
+            <p>
+              <strong>„Bogu i Matce Jego chwała”</strong> — kolorystyka strony nawiązuje do błękitu maryjnego,
+              granatu mundurków szkolnych, bieli galowej oraz jubileuszowego złota tradycji ul. św. Jana 7.
+            </p>
+          </div>
+        </div>
+
+        <!-- Karta konfiguracji gry -->
+        <div class="setup-card" role="region" aria-label="Ustawienia quizu">
+          <div class="setup-header">
+            <span class="setup-motto">8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</span>
+            <h2>Skonfiguruj rozgrywkę</h2>
+          </div>
+
+          <!-- Wybór trybu: Solo vs Klasa -->
+          <div class="mode-switch" role="tablist" aria-label="Tryb gry">
+            <button type="button" class="mode-btn mode-btn--active" id="mode-solo" role="tab" aria-selected="true"
+              data-mode="solo">
+              <span class="mode-icon">🎓</span>
+              <span class="mode-info">
+                <strong>Tryb Indywidualny</strong>
+                <small>Dla uczennicy / ucznia + Dyplom</small>
+              </span>
+            </button>
+            <button type="button" class="mode-btn" id="mode-team" role="tab" aria-selected="false" data-mode="team">
+              <span class="mode-icon">🏆</span>
+              <span class="mode-info">
+                <strong>Tryb Klasowy (Drużyny)</strong>
+                <small>Dodawaj własne drużyny na tablicy</small>
+              </span>
+            </button>
+          </div>
+
+          <!-- Panel Solo -->
+          <div id="config-solo" class="config-panel">
+            <label class="field-label" for="input-player-name">
+              Twoje imię lub pseudonim <span class="optional-tag">(na pamiątkowy dyplom)</span>
+            </label>
+            <input type="text" id="input-player-name" class="text-input" maxlength="40" placeholder="np. Zosia"
+              autocomplete="off" />
+          </div>
+
+          <!-- Panel Drużynowy z ręcznym dopisywaniem drużyn -->
+          <div id="config-team" class="config-panel hidden">
+            <div class="team-header-row">
+              <span class="field-label">Drużyny biorące udział w quizie:</span>
+              <span class="team-count-badge" id="team-count-badge">2 / 8 drużyn</span>
+            </div>
+
+            <div id="team-names-grid" class="team-names-grid">
+              <!-- Generowane dynamicznie przez app.js (z możliwością edycji i usuwania) -->
+            </div>
+
+            <div class="add-team-bar">
+              <input type="text" id="input-new-team" class="text-input" maxlength="28"
+                placeholder="Wpisz nazwę kolejnej drużyny (np. Rząd pod oknem)" autocomplete="off"
+                aria-label="Nazwa nowej drużyny" />
+              <button type="button" class="btn btn--secondary btn--add-team" id="btn-add-team">
+                + Dodaj drużynę
+              </button>
+            </div>
+            <p class="field-hint">Możesz zmienić nazwy powyższych drużyn lub dopisać kolejne (od 2 do 8 drużyn).</p>
+          </div>
+
+          <!-- Zakres i rozmiar losowej puli pytań -->
+          <div class="config-block">
+            <span class="field-label">Pula losowych pytań lub wybrana tematyka:</span>
+            <div class="scope-grid" id="scope-grid">
+              <button type="button" class="scope-chip scope-chip--active" data-scope="random15">
+                <strong>🎲 Losowa Runda</strong>
+                <small>15 losowych pytań z puli 50</small>
+              </button>
+              <button type="button" class="scope-chip" data-scope="random10">
+                <strong>⚡ Szybka Losowa</strong>
+                <small>10 losowych pytań z puli 50</small>
+              </button>
+              <button type="button" class="scope-chip" data-scope="random25">
+                <strong>🔥 Dłuższa Losowa</strong>
+                <small>25 losowych pytań z puli 50</small>
+              </button>
+              <button type="button" class="scope-chip" data-scope="all">
+                <strong>🏆 Pełny Maraton</strong>
+                <small>Wszystkie 50 pytań!</small>
+              </button>
+              <button type="button" class="scope-chip" data-scope="prezentki">
+                <strong>✦ Dziedzictwo Prezentek</strong>
+                <small>8 pytań o szkołach i 8 grudnia</small>
+              </button>
+              <button type="button" class="scope-chip" data-scope="polki-sport">
+                <strong>♛ Polki, Kraków i Sport</strong>
+                <small>18 pytań o Polkach i pasjach</small>
+              </button>
+            </div>
+            <p class="team-balance-note hidden" id="team-balance-note" role="status" aria-live="polite"></p>
+          </div>
+
+          <!-- Opcje dodatkowe -->
+          <div class="options-row">
+            <label class="toggle-wrap" for="toggle-timer">
+              <input type="checkbox" id="toggle-timer" />
+              <span class="toggle-slider" aria-hidden="true"></span>
+              <span class="toggle-text">
+                <strong>Licznik czasu (30 s / pytanie)</strong>
+                <small>Wyłącz, jeśli chcecie spokojnie dyskutować w klasie</small>
+              </span>
+            </label>
+          </div>
+
+          <button type="button" class="btn btn--primary btn--xl" id="btn-start-quiz">
+            <span>Rozpocznij Quiz</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <p class="keyboard-hint">
+            Wskazówka na tablicę: klawisze <kbd>1</kbd>–<kbd>4</kbd> wybierają odpowiedź, a <kbd>Enter</kbd> przechodzi
+            dalej.
+          </p>
+        </div>
+      </div>
+
+      <!-- Przegląd 6 kategorii na stronie startowej -->
+      <section class="categories-overview" aria-label="Tematyka pytań">
+        <div class="section-heading">
+          <h2>6 inspirujących działów w puli 50 pytań</h2>
+          <p>Za każdym razem quiz losuje inny zestaw pytań ze wszystkich obszarów — od tradycji Sióstr Prezentek i
+            Krakowa po współczesne Polki i słynne kobiety na świecie.</p>
+        </div>
+        <div class="category-cards" id="category-cards">
+          <!-- Renderowane z QUIZ_DATA.categories -->
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== EKRAN 2: ROZGRYWKA QUIZU ==================== -->
+    <section id="screen-quiz" class="screen" aria-live="polite">
+      <!-- Pasek drużynowy (tylko w trybie klasowym) -->
+      <div id="team-scoreboard" class="team-scoreboard hidden" aria-label="Tablica wyników drużyn">
+        <!-- Generowane dynamicznie -->
+      </div>
+
+      <!-- Nagłówek stanu gry -->
+      <div class="quiz-hud">
+        <div class="hud-left">
+          <button type="button" class="btn-ghost-sm" id="btn-quit-quiz">← Zakończ</button>
+          <span class="hud-counter" id="hud-counter">Pytanie 1 z 15</span>
+          <span class="hud-cat-badge" id="hud-category">✦ Dziedzictwo Prezentek</span>
+        </div>
+        <div class="hud-right">
+          <span class="hud-stat" id="hud-streak" title="Aktualna seria poprawnych odpowiedzi">🔥 Seria:
+            <strong>0</strong></span>
+          <span class="hud-stat hud-stat--score" id="hud-score">Wynik: <strong>0</strong> pkt</span>
+          <span class="hud-timer hidden" id="hud-timer" aria-label="Pozostały czas">⏱ <strong>30</strong>s</span>
+        </div>
+      </div>
+
+      <!-- Pasek postępu -->
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+        id="progress-bar-wrap">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <!-- Karta aktualnego pytania -->
+      <article class="question-card" id="question-card">
+        <div class="question-top">
+          <span class="turn-banner hidden" id="turn-banner">Tura drużyny: <strong>—</strong></span>
+          <div class="lifelines">
+            <button type="button" class="lifeline-btn" id="btn-hint" title="Pokaż podpowiedź">
+              <span>💡 Podpowiedź bł. Zofii</span>
+              <span class="lifeline-count" id="hint-count">2</span>
+            </button>
+            <button type="button" class="lifeline-btn" id="btn-fifty" title="Odrzuć dwie błędne odpowiedzi">
+              <span>✂ 50/50</span>
+              <span class="lifeline-count" id="fifty-count">2</span>
+            </button>
+          </div>
+        </div>
+
+        <h2 class="question-text" id="question-text">Ładowanie pytania…</h2>
+
+        <!-- Podpowiedź tekstowa -->
+        <div class="hint-box hidden" id="hint-box" role="note">
+          <span class="hint-label">Podpowiedź:</span>
+          <span id="hint-text"></span>
+        </div>
+
+        <!-- Lista odpowiedzi -->
+        <div class="options-grid" id="options-grid" role="group" aria-label="Możliwe odpowiedzi">
+          <!-- Przyciski odpowiedzi generowane przez app.js -->
+        </div>
+
+        <!-- Komentarz edukacyjny po odpowiedzi -->
+        <div class="feedback-panel hidden" id="feedback-panel" role="status">
+          <div class="feedback-header">
+            <span class="feedback-badge" id="feedback-badge">Dobrze!</span>
+            <span class="feedback-points" id="feedback-points">+100 pkt</span>
+          </div>
+          <p class="feedback-explanation" id="feedback-explanation"></p>
+          <div class="feedback-actions">
+            <button type="button" class="btn btn--primary" id="btn-next-question">
+              <span id="btn-next-label">Następne pytanie</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== EKRAN 3: WYNIKI I DYPLOM ==================== -->
+    <section id="screen-results" class="screen" aria-labelledby="results-title">
+      <div class="results-hero">
+        <!-- Podsumowanie Solo -->
+        <div id="results-solo-box" class="results-solo-box">
+          <div class="score-ring-wrap">
+            <svg class="score-ring" viewBox="0 0 140 140" width="150" height="150" aria-hidden="true">
+              <circle class="score-ring-bg" cx="70" cy="70" r="60" />
+              <circle class="score-ring-fill" id="score-ring-fill" cx="70" cy="70" r="60" />
+            </svg>
+            <div class="score-ring-center">
+              <strong id="final-percent">0%</strong>
+              <small id="final-fraction">0 / 15</small>
+            </div>
+          </div>
+
+          <div class="results-copy">
+            <span class="rank-pill" id="rank-pill">♛ Ranga</span>
+            <h2 id="results-title" class="results-title">Gratulacje!</h2>
+            <p class="results-subtitle" id="results-subtitle"></p>
+            <p class="results-desc" id="results-desc"></p>
+            <div class="results-metrics">
+              <div class="metric-chip"><span>Punkty</span><strong id="metric-points">0</strong></div>
+              <div class="metric-chip"><span>Najlepsza seria</span><strong id="metric-streak">0</strong></div>
+              <div class="metric-chip"><span>Użyte koła</span><strong id="metric-lifelines">0</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Podsumowanie Drużynowe -->
+        <div id="results-team-box" class="results-team-box hidden">
+          <span class="rank-pill">🏆 Finał Klasowego Quizu • 8 grudnia</span>
+          <h2 class="results-title" id="team-winner-title">Zwycięża Drużyna!</h2>
+          <p class="results-desc" id="team-winner-desc">Wielkie brawa dla wszystkich drużyn za świetną zabawę, współpracę
+            i wspólną celebrację Niepokalanego Poczęcia NMP i Dnia Dziewcząt!</p>
+          <div class="podium-grid" id="podium-grid">
+            <!-- Generowane przez app.js -->
+          </div>
+        </div>
+
+        <div class="results-actions">
+          <button type="button" class="btn btn--primary" id="btn-print-diploma">
+            📜 Pobierz / Wydrukuj Dyplom
+          </button>
+          <button type="button" class="btn btn--secondary" id="btn-toggle-review">
+            📋 Przejrzyj odpowiedzi
+          </button>
+          <button type="button" class="btn btn--outline" id="btn-play-again">
+            ↻ Zagraj nową losową rundę
+          </button>
+        </div>
+      </div>
+
+      <!-- Dolna siatka: analiza kategorii + generator życzeń -->
+      <div class="results-lower-grid">
+        <div class="panel-card">
+          <h3>Wyniki według kategorii</h3>
+          <p class="panel-muted">Zobacz, w których tematach czujecie się najmocniej!</p>
+          <div class="breakdown-list" id="breakdown-list">
+            <!-- Generowane przez app.js -->
+          </div>
+        </div>
+
+        <div class="panel-card quote-card">
+          <div class="quote-card-top">
+            <span class="pill pill--sky">✦ Słowo na 8 grudnia</span>
+            <button type="button" class="btn-ghost-sm" id="btn-next-quote">Losuj kolejną myśl ↻</button>
+          </div>
+          <blockquote class="quote-text" id="result-quote-text"></blockquote>
+          <footer class="quote-author">
+            <strong id="result-quote-author"></strong>
+            <span id="result-quote-role"></span>
+          </footer>
+        </div>
+      </div>
+
+      <!-- Przegląd odpowiedzi (rozwijany) -->
+      <div id="review-section" class="panel-card review-section hidden">
+        <div class="review-header">
+          <h3>Podsumowanie pytań z tej rundy</h3>
+          <p class="panel-muted">Świetny materiał do krótkiej rozmowy podsumowującej w klasie.</p>
+        </div>
+        <div id="review-list" class="review-list">
+          <!-- Generowane przez app.js -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Stopka -->
+  <footer class="site-footer no-print">
+    <div class="container footer-inner">
+      <p>
+        <strong>8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</strong> —
+        Szkoły Sióstr Prezentek w Krakowie (ul. św. Jana 7).
+      </p>
+      <p class="footer-motto">„Bogu i Matce Jego chwała”</p>
+    </div>
+  </footer>
+
+  <!-- Modal: Inspiracje i Życzenia na 8 grudnia -->
+  <div id="modal-quotes" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true"
+    aria-labelledby="modal-quotes-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <span class="pill pill--sky">✦ 8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</span>
+          <h3 id="modal-quotes-title">Życzenia i inspirujące cytaty na Dzień Dziewcząt</h3>
+        </div>
+        <button type="button" class="modal-close" id="btn-close-quotes" aria-label="Zamknij okno">✕</button>
+      </div>
+      <div class="modal-quote-stage">
+        <blockquote class="quote-text" id="modal-quote-text"></blockquote>
+        <p class="quote-author">
+          <strong id="modal-quote-author"></strong>
+          <span id="modal-quote-role"></span>
+        </p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn--secondary" id="btn-modal-prev">← Poprzednia</button>
+        <span class="modal-counter" id="modal-quote-counter">1 / 7</span>
+        <button type="button" class="btn btn--primary" id="btn-modal-next">Kolejna myśl →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SZABLON DYPLOMU DO WYDRUKU / PDF ==================== -->
+  <section id="printable-certificate" class="certificate-sheet" aria-hidden="true">
+    <div class="cert-border-outer">
+      <div class="cert-border-inner">
+        <div class="cert-header">
+          <div class="cert-crest">✦ 1627 • SZKOŁY PREZENTEK • KRAKÓW ✦</div>
+          <p class="cert-school">Szkoły Sióstr Prezentek w Krakowie</p>
+          <p class="cert-address">ul. św. Jana 7 • „Bogu i Matce Jego chwała”</p>
+        </div>
+
+        <div class="cert-body">
+          <p class="cert-occasion">8 grudnia • Niepokalane Poczęcie NMP i Dzień Dziewcząt</p>
+          <h1 class="cert-title">DYPLOM UZNANIA</h1>
+          <p class="cert-presented">przyznawany za znakomity udział w szkolnym quizie „Śladami bł. Zofii Czeskiej i
+            inspirujących kobiet”</p>
+          <div class="cert-recipient" id="cert-recipient">Uczestniczka / Uczestnik Szkół Sióstr Prezentek</div>
+          <p class="cert-rank-line" id="cert-rank-line">Tytuł: Mistrzyni Dziedzictwa Zofii Czeskiej</p>
+          <p class="cert-score-line" id="cert-score-line">Wynik: 15 / 15 poprawnych odpowiedzi (100%)</p>
+          <blockquote class="cert-quote">
+            „Niepokalane Poczęcie przypomina o pięknie czystego serca, wewnętrznej wolności i odwadze, by marzyć o
+            wielkich rzeczach!”
+          </blockquote>
+        </div>
+
+        <div class="cert-footer">
+          <div class="cert-sig">
+            <span id="cert-date">Kraków, 8 grudnia 2026</span>
+            <small>Miejsce i data</small>
+          </div>
+          <div class="cert-seal">
+            <span>8 GRUDNIA<br />DZIEŃ<br />DZIEWCZĄT</span>
+          </div>
+          <div class="cert-sig">
+            <span>Szkoły Sióstr Prezentek</span>
+            <small>Wspólnota szkolna</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="questions.js?v=4"></script>
+  <script src="app.js?v=5"></script>
+</body>
+
+</html>

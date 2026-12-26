@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mikołajki Klasowe — Rozdanie Prezentów z Zadaniami</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="rozdanie.css" />
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="site-header">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">🎁</div>
+        <div>
+          <h1>Mikołajki Klasowe</h1>
+          <p class="subtitle">Rozdanie prezentów · 50 numerków z zadaniami, quizem i zagadkami</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="version-switch" aria-label="Wybór sekcji strony">
+          <a href="index.html" class="ver-link">🔢 Z numerami</a>
+          <a href="imienna.html" class="ver-link">📝 Z listą imienną</a>
+          <a href="rozdanie.html" class="ver-link active">🎁 Rozdanie prezentów</a>
+        </div>
+        <div class="header-pills">
+          <span class="pill pill-storage">🎄 <strong id="hdrCompleted">0</strong> / <strong id="hdrTotal">50</strong> rozdanych</span>
+          <span class="pill pill-remaining">✨ Wolnych: <strong id="hdrRemaining">50</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="tab-nav tab-nav-3" role="tablist" aria-label="Tryby rozdania prezentów">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="board" id="tab-board">
+        <span class="tab-icon">🔢</span>
+        <span>Tablica 50 numerków</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="categories" id="tab-categories">
+        <span class="tab-icon">🎭</span>
+        <span>Wybierz kategorię</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="catalog" id="tab-catalog">
+        <span class="tab-icon">📋</span>
+        <span>Podgląd i wydruk</span>
+      </button>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <!-- ============================================================
+           TAB 1: TABLICA 50 NUMERKÓW
+      ============================================================ -->
+      <section class="tab-panel active" id="panel-board" role="tabpanel" aria-labelledby="tab-board">
+
+        <!-- Progress & Quick Controls -->
+        <div class="card progress-card">
+          <div class="progress-stats">
+            <div class="stat-item">
+              <span class="stat-label">Wykonane zadania / prezenty</span>
+              <strong class="stat-value"><span id="doneCount">0</span> / <span id="totalCount">50</span></strong>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item stat-truth">
+              <span class="stat-label">🗣️ Prawda</span>
+              <strong class="stat-value"><span id="remTruth">13</span> wolnych</strong>
+            </div>
+            <div class="stat-item stat-dare">
+              <span class="stat-label">🔥 Wyzwanie</span>
+              <strong class="stat-value"><span id="remDare">13</span> wolnych</strong>
+            </div>
+            <div class="stat-item stat-quiz">
+              <span class="stat-label">🧠 Quiz</span>
+              <strong class="stat-value"><span id="remQuiz">12</span> wolnych</strong>
+            </div>
+            <div class="stat-item stat-riddle">
+              <span class="stat-label">🧩 Zagadka</span>
+              <strong class="stat-value"><span id="remRiddle">12</span> wolnych</strong>
+            </div>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+
+          <div class="progress-actions">
+            <div class="board-toggles">
+              <label class="toggle-chip" title="Gdy włączone, kafelki nie zdradzają kategorii zadania przed kliknięciem">
+                <input type="checkbox" id="mysteryModeToggle" checked />
+                <span>🎁 Tryb niespodzianki (ukryj kategorie)</span>
+              </label>
+            </div>
+            <div class="board-action-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="shuffleBoardBtn">🔀 Przetasuj numerki</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="resetBoardBtn">↻ Resetuj rozdanie</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Board Card -->
+        <div class="card">
+          <div class="board-hero">
+            <div>
+              <span class="eyebrow">Finał Mikołajek w klasie</span>
+              <h2>Zdobądź swój prezent!</h2>
+              <p class="muted">
+                Osoba odbierająca prezent wybiera <strong>dowolny wolny numerek (1–50)</strong> lub losuje go przyciskiem obok.
+                Wykonaj zadanie albo rozwiąż zagadkę, żeby odebrać paczkę spod choinki!
+              </p>
+            </div>
+            <div class="board-hero-cta">
+              <button type="button" class="btn btn-primary btn-lg" id="randomTileBtn">
+                🎲 Wylosuj wolny numerek
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter pills (shown helpful when mystery mode is off, or always to filter status) -->
+          <div class="filter-bar" id="boardFilterBar">
+            <div class="filter-group" role="group" aria-label="Filtruj numerki">
+              <button type="button" class="filter-pill active" data-filter="all">Wszystkie (50)</button>
+              <button type="button" class="filter-pill" data-filter="available">Tylko wolne</button>
+              <button type="button" class="filter-pill" data-filter="done">Wykonane</button>
+            </div>
+            <div class="filter-legend" id="categoryLegend" hidden>
+              <span class="cat-dot cat-dot-truth">🗣️ Prawda</span>
+              <span class="cat-dot cat-dot-dare">🔥 Wyzwanie</span>
+              <span class="cat-dot cat-dot-quiz">🧠 Quiz</span>
+              <span class="cat-dot cat-dot-riddle">🧩 Zagadka</span>
+            </div>
+          </div>
+
+          <!-- 50 Numbered Gift Grid -->
+          <div class="gift-board-grid" id="giftBoardGrid" aria-label="Tablica 50 numerków z zadaniami"></div>
+
+          <!-- All Completed Banner -->
+          <div id="allCompletedBanner" class="all-done-banner" hidden>
+            <div class="done-emoji" aria-hidden="true">🎉🎄🎁</div>
+            <h3>Wszystkie 50 zadań zostało ukończonych!</h3>
+            <p class="muted">Świetna zabawa! Możesz zresetować tablicę i przetasować zadania na kolejną rundę.</p>
+            <button type="button" class="btn btn-primary" id="bannerResetBtn">↻ Zacznij od nowa i przetasuj</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 2: WYBIERZ KATEGORIĘ (PRAWDA CZY WYZWANIE / QUIZ / ZAGADKA)
+      ============================================================ -->
+      <section class="tab-panel" id="panel-categories" role="tabpanel" aria-labelledby="tab-categories" hidden>
+        <div class="card">
+          <div class="card-header-center">
+            <span class="eyebrow">Prawda czy Wyzwanie · Quiz · Zagadka</span>
+            <h2>Wybierz kategorię przed odbiorem prezentu</h2>
+            <p class="lead">
+              Wolisz zdradzić sekret, podjąć szalone wyzwanie, sprawdzić się w quizie czy złamać zagadkę?
+              Kliknij wybraną kategorię — system wylosuje dla Ciebie <strong>wolny numerek z puli 50 zadań</strong>, więc żadne pytanie się nie powtórzy!
+            </p>
+          </div>
+
+          <div class="category-picker-grid">
+            <button type="button" class="cat-card cat-card-truth" data-pick-category="truth" id="pickCatTruth">
+              <div class="cat-card-top">
+                <span class="cat-card-emoji">🗣️</span>
+                <span class="cat-card-badge" id="catCountTruth">13 wolnych</span>
+              </div>
+              <h3>Prawda</h3>
+              <p>Świąteczne i szkolne pytania z przymrużeniem oka — np. o najgorszy prezent w życiu i szalone historie.</p>
+              <span class="cat-card-cta">Losuj Prawdę →</span>
+            </button>
+
+            <button type="button" class="cat-card cat-card-dare" data-pick-category="dare" id="pickCatDare">
+              <div class="cat-card-top">
+                <span class="cat-card-emoji">🔥</span>
+                <span class="cat-card-badge" id="catCountDare">13 wolnych</span>
+              </div>
+              <h3>Wyzwanie</h3>
+              <p>Klasowe akcje, życzenia w młodzieżowym slangu, kalambury i świąteczne wyzwania na czas!</p>
+              <span class="cat-card-cta">Losuj Wyzwanie →</span>
+            </button>
+
+            <button type="button" class="cat-card cat-card-quiz" data-pick-category="quiz" id="pickCatQuiz">
+              <div class="cat-card-top">
+                <span class="cat-card-emoji">🧠</span>
+                <span class="cat-card-badge" id="catCountQuiz">12 wolnych</span>
+              </div>
+              <h3>Quiz (A / B / C / D)</h3>
+              <p>Sprawdź wiedzę ze świątecznej popkultury, filmów, muzyki i nietypowych tradycji ze świata.</p>
+              <span class="cat-card-cta">Losuj Quiz →</span>
+            </button>
+
+            <button type="button" class="cat-card cat-card-riddle" data-pick-category="riddle" id="pickCatRiddle">
+              <div class="cat-card-top">
+                <span class="cat-card-emoji">🧩</span>
+                <span class="cat-card-badge" id="catCountRiddle">12 wolnych</span>
+              </div>
+              <h3>Zagadka</h3>
+              <p>Zagadki matematyczno-logiczne, popkulturowe i osobiste (np. data urodzin przyjaciela lub rok iPhone’a).</p>
+              <span class="cat-card-cta">Losuj Zagadkę →</span>
+            </button>
+          </div>
+
+          <div class="cta-row" style="margin-top: 22px;">
+            <button type="button" class="btn btn-primary btn-lg" id="pickAnyCategoryBtn">
+              🎲 Zaskocz mnie — dowolna kategoria!
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================
+           TAB 3: PODGLĄD I WYDRUK 50 ZADAŃ (ORGANIZATOR)
+      ============================================================ -->
+      <section class="tab-panel" id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+        <div class="card">
+          <div class="panel-top">
+            <div>
+              <span class="eyebrow">Dla prowadzącego / nauczyciela</span>
+              <h2>Lista wszystkich 50 numerków i wydruk karteczek</h2>
+              <p class="muted">
+                Tutaj możesz podejrzeć przypisanie wszystkich 50 zadań do numerków, przetasować kolejność lub wydrukować gotowe karteczki do wrzucenia do czapki Mikołaja.
+              </p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="toggleCatalogSpoilersBtn">👁️ Pokaż treści zadań</button>
+              <button type="button" class="btn btn-primary" id="printTasksBtn">🖨️ Drukuj 50 karteczek</button>
+            </div>
+          </div>
+
+          <div class="catalog-toolbar">
+            <div class="filter-group" role="group" aria-label="Filtruj katalog według kategorii">
+              <button type="button" class="filter-pill active" data-cat-filter="all">Wszystkie (50)</button>
+              <button type="button" class="filter-pill" data-cat-filter="truth">🗣️ Prawda</button>
+              <button type="button" class="filter-pill" data-cat-filter="dare">🔥 Wyzwanie</button>
+              <button type="button" class="filter-pill" data-cat-filter="quiz">🧠 Quiz</button>
+              <button type="button" class="filter-pill" data-cat-filter="riddle">🧩 Zagadka</button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="catalogShuffleBtn">🔀 Przetasuj numerki 1–50</button>
+          </div>
+
+          <div id="catalogSpoilerNotice" class="spoiler-notice">
+            🙈 Treści zadań są domyślnie ukryte, aby nikt nie podglądał ich z rzutnika. Kliknij <strong>„Pokaż treści zadań”</strong>, aby je odsłonić.
+          </div>
+
+          <div class="catalog-list" id="catalogList"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="site-footer">
+      <span>Mikołajki Klasowe · Rozdanie Prezentów z 50 Zadaniami</span>
+    </footer>
+  </div>
+
+  <!-- ============================================================
+       MODAL: AKTYWNE ZADANIE / PYTANIE DO WYKONANIA
+  ============================================================ -->
+  <div class="modal-backdrop" id="taskModal" hidden>
+    <div class="modal-card task-modal-card" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+      <div class="task-modal-header">
+        <div class="task-modal-badges">
+          <span class="task-num-pill" id="modalNumberBadge">Numerek #01</span>
+          <span class="task-cat-pill" id="modalCategoryBadge">🗣️ Prawda</span>
+          <span class="task-sub-pill" id="modalSubtypeBadge" hidden>Matematyczna / logiczna</span>
+        </div>
+        <button type="button" class="icon-close" id="closeTaskModal" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div class="task-modal-body">
+        <div class="task-emoji-hero" id="modalHeroEmoji" aria-hidden="true">🎁</div>
+        <h2 class="task-question" id="taskModalTitle">Treść zadania...</h2>
+        <p class="task-extra-note" id="modalExtraNote" hidden></p>
+
+        <!-- QUIZ AREA (for category === 'quiz') -->
+        <div id="modalQuizArea" class="quiz-area" hidden>
+          <div class="quiz-options" id="modalQuizOptions"></div>
+          <div id="modalQuizFeedback" class="task-feedback" hidden></div>
+        </div>
+
+        <!-- RIDDLE AREA (for category === 'riddle') -->
+        <div id="modalRiddleArea" class="riddle-area" hidden>
+          <form id="riddleCheckForm" class="riddle-form" hidden novalidate>
+            <div class="input-group">
+              <input
+                type="text"
+                id="riddleAnswerInput"
+                class="password-input"
+                placeholder="Wpisz odpowiedź (np. liczbę lub hasło)..."
+                autocomplete="off"
+              />
+              <button type="submit" class="btn btn-primary">Sprawdź</button>
+            </div>
+          </form>
+          <div id="modalRiddleFeedback" class="task-feedback" hidden></div>
+          <div class="riddle-helpers">
+            <button type="button" class="btn btn-outline btn-sm" id="showHintBtn" hidden>💡 Podpowiedź</button>
+            <button type="button" class="btn btn-outline btn-sm" id="revealAnswerBtn" hidden>👀 Pokaż odpowiedź</button>
+          </div>
+          <div id="modalHintBox" class="helper-box helper-hint" hidden></div>
+          <div id="modalAnswerBox" class="helper-box helper-answer" hidden></div>
+        </div>
+
+        <!-- TIMER AREA (for timed dares / truths) -->
+        <div id="modalTimerArea" class="timer-area" hidden>
+          <div class="timer-display">
+            <span>⏱️ Czas na wykonanie:</span>
+            <strong id="timerValue">00:45</strong>
+          </div>
+          <div class="timer-controls">
+            <button type="button" class="btn btn-outline btn-sm" id="timerStartBtn">▶️ Start</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="timerResetBtn">↻ Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="task-modal-footer">
+        <div class="task-footer-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="swapTaskBtn" title="Wylosuj inny wolny numerek (koło ratunkowe)">
+            🔄 Zamień (koło ratunkowe)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="undoDoneBtn" hidden>
+            ↩️ Oznacz jako wolny
+          </button>
+        </div>
+        <div class="task-footer-right">
+          <button type="button" class="btn btn-outline" id="cancelTaskBtn">Zamknij</button>
+          <button type="button" class="btn btn-primary" id="completeTaskBtn">
+            🎁 Zadanie zaliczone — wydaj prezent!
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- PRINT-ONLY AREA (50 numbered task cards) -->
+  <section id="printArea" class="print-area" aria-hidden="true"></section>
+
+  <script src="rozdanie.js"></script>
+</body>
+</html>
