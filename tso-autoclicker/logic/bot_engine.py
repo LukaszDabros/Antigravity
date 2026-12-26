@@ -1277,78 +1277,98 @@ class BotEngine:
         return f"Wysłano {count} {unit_name}."
 
     # ==================================================================
-    # ZNAJDKI (PINKY CLICKER — MAGENTA COLLECTIBLES GATHERING)
+    # ZNAJDKI (PINKY CLICKER — FAST STRICT #FF00FF COLLECTIBLES GATHERING)
     # ==================================================================
 
     @staticmethod
-    def detect_pinky_collectibles(img_bgr, tolerance=30, target_bgr=(255, 0, 255), min_area=1.5, dedup_radius=18):
+    def detect_pinky_collectibles(
+        img_bgr,
+        tolerance=30,
+        target_bgr=(255, 0, 255),
+        min_area=6.0,
+        min_pixels=10,
+        max_pixels=40000,
+        dedup_radius=20,
+    ):
         """
-        Finds Pinky magenta (#FF00FF) collectible centroids in a BGR screenshot.
-        Combines strict BGR matching with vivid-magenta HSV + channel-dominance matching so
-        zoomed-out, anti-aliased, or GPU/DPI-filtered Pinky collectibles are reliably caught
-        without false positives on medieval terrain/roofs.
+        Ultra-fast (~1-2ms) strict Pinky (#FF00FF) collectible detector.
+        Pinky replaces collectible textures with a solid pure-magenta (#FF00FF) block.
+        Using strict BGR thresholding + minimum solid pixel cluster size (>=10 pure-magenta px,
+        area >= 6) rejects flowers/banners/roofs with only a tiny hint of pink while catching
+        all real Pinky collectibles cleanly and instantaneously.
         """
-        tol = max(5, min(90, int(tolerance)))
-        # 1. Exact BGR box around #FF00FF
+        tol = max(5, min(70, int(tolerance)))
         lower = np.array([max(0, c - tol) for c in target_bgr], dtype=np.uint8)
         upper = np.array([min(255, c + tol) for c in target_bgr], dtype=np.uint8)
-        mask_bgr = cv2.inRange(img_bgr, lower, upper)
+        mask = cv2.inRange(img_bgr, lower, upper)
 
-        # 2. Anti-aliased / shaded vivid-magenta HSV + R/B dominance over G
-        hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
-        hue_margin = max(6, min(14, int(tol * 0.30)))
-        min_sat = max(125, 220 - tol * 2)
-        min_val = max(125, 215 - tol * 2)
-        mask_hsv = cv2.inRange(
-            hsv,
-            np.array([max(132, 150 - hue_margin), min_sat, min_val], dtype=np.uint8),
-            np.array([min(168, 150 + hue_margin), 255, 255], dtype=np.uint8),
-        )
-        # Ensure BOTH Blue and Red channels strongly dominate Green (pure magenta signature)
-        b_ch = img_bgr[:, :, 0].astype(np.int16)
-        g_ch = img_bgr[:, :, 1].astype(np.int16)
-        r_ch = img_bgr[:, :, 2].astype(np.int16)
-        min_dom = max(75, 165 - tol * 2)
-        dom_mask = ((np.minimum(b_ch, r_ch) - g_ch) >= min_dom).astype(np.uint8) * 255
-        mask = cv2.bitwise_or(mask_bgr, cv2.bitwise_and(mask_hsv, dom_mask))
+        # Fast short-circuit: if almost no pure-magenta pixels exist anywhere, skip contour analysis
+        if int(cv2.countNonZero(mask)) < min_pixels:
+            return []
 
-        # Merge fragmented 1-2px anti-aliased pixels belonging to the same collectible
-        kernel = np.ones((3, 3), np.uint8)
-        mask_closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-        contours, _ = cv2.findContours(mask_closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-        # Sort larger contours first so centroids of main blobs win deduplication
+        # Sort larger solid blocks first so main Pinky blobs win deduplication
         contours = sorted(contours, key=cv2.contourArea, reverse=True)
         points = []
         for cnt in contours:
             area = cv2.contourArea(cnt)
+            if area < min_area:
+                continue
             x, y, bw, bh = cv2.boundingRect(cnt)
+            if bw < 3 or bh < 3:
+                continue
             px_count = int(cv2.countNonZero(mask[y:y + bh, x:x + bw]))
-            if area >= min_area or px_count >= 3:
-                m = cv2.moments(cnt)
-                if m["m00"] != 0:
-                    cx = int(m["m10"] / m["m00"])
-                    cy = int(m["m01"] / m["m00"])
-                else:
-                    cx = x + bw // 2
-                    cy = y + bh // 2
-                if not any(abs(cx - px) < dedup_radius and abs(cy - py) < dedup_radius for px, py in points):
-                    points.append((cx, cy))
+            if px_count < min_pixels or px_count > max_pixels:
+                continue
+            m = cv2.moments(cnt)
+            if m["m00"] != 0:
+                cx = int(m["m10"] / m["m00"])
+                cy = int(m["m01"] / m["m00"])
+            else:
+                cx = x + bw // 2
+                cy = y + bh // 2
+            if not any(abs(cx - px) < dedup_radius and abs(cy - py) < dedup_radius for px, py in points):
+                points.append((cx, cy))
         # Sort top-to-bottom, left-to-right for clean sweep
         points.sort(key=lambda pt: (pt[1] // 40, pt[0]))
         return points
 
-    def _close_any_obstructing_window(self, on_status=None):
-        """Closes any open popup/building window (ikona_x_zamknij.png) so collectibles aren't covered."""
-        pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.76)
-        if not pos and abs(self.ui_scale - 1.0) < 0.01:
-            # First-time fallback in collectibles-only sessions when UI scale hasn't been calibrated yet
-            pos = self.find_image(self.UI_X, timeout=0.05, confidence=0.76, auto_scale=True)
+    def _find_ui_x_fast(self, haystack_bgr):
+        """Single-scale fast grayscale check (~5ms) for an obstructing popup X button on an existing screenshot."""
+        if haystack_bgr is None or haystack_bgr.size == 0:
+            return None
+        full_path = os.path.join(self.script_dir, self.UI_X)
+        tpl = self._load_template(full_path)
+        if tpl is None:
+            return None
+        hh, hw = haystack_bgr.shape[:2]
+        # Popup X buttons are always in the upper 80% of the game view
+        cap_h = min(hh, int(hh * 0.80))
+        if cap_h < tpl["h"] or hw < tpl["w"]:
+            return None
+        gray = cv2.cvtColor(haystack_bgr[:cap_h, :], cv2.COLOR_BGR2GRAY)
+        res = cv2.matchTemplate(gray, tpl["gray"], cv2.TM_CCOEFF_NORMED)
+        _, max_val, _, max_loc = cv2.minMaxLoc(res)
+        conf = self._effective_conf(0.76)
+        if max_val < conf:
+            return None
+        x, y = max_loc
+        # Quick BGR verification on the single matched patch to eliminate false positives
+        patch = haystack_bgr[y:y + tpl["h"], x:x + tpl["w"]]
+        bgr_score = float(cv2.matchTemplate(patch, tpl["bgr"], cv2.TM_CCOEFF_NORMED)[0][0])
+        if bgr_score < conf:
+            return None
+        return Point(x + tpl["w"] // 2, y + tpl["h"] // 2)
+
+    def _close_any_obstructing_window(self, on_status=None, haystack_img=None):
+        """Fast (~5ms) popup closer — reuses an existing screenshot when provided, NEVER triggers slow multi-scale sweeps."""
+        img = haystack_img if haystack_img is not None else self.backend.screenshot_bgr()
+        pos = self._find_ui_x_fast(img)
         if pos:
             if on_status: on_status(f"Zamykam okno zasłaniające mapę ({pos.x}, {pos.y})...")
-            self.stable_click(pos.x + self.offset_x, pos.y + self.offset_y, drag_protection=0.03)
-            self.sleep_with_failsafe(0.35)
+            self.stable_click(pos.x + self.offset_x, pos.y + self.offset_y, drag_protection=0.02)
+            self.sleep_with_failsafe(0.22)
             return True
         return False
 
@@ -1360,21 +1380,23 @@ class BotEngine:
             if not ok:
                 return {"ok": False, "count": 0, "message": err}
         try:
+            t0 = time.time()
             img_bgr = self.backend.screenshot_bgr()
             ih, iw = img_bgr.shape[:2]
             pts = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
+            ms = int((time.time() - t0) * 1000)
             if pts:
-                msg = f"Wykryto {len(pts)} znajdziek w bieżącym widoku ({iw}x{ih}, tolerancja ±{int(tolerance)})."
+                msg = f"Wykryto {len(pts)} znajdziek w bieżącym widoku ({iw}x{ih}, {ms} ms, tol ±{int(tolerance)})."
             else:
                 hint = ""
                 if mode_name == "cdp":
                     if not self.backend.is_pinky_installed():
                         hint = " Rozszerzenie Pinky nie jest zainstalowane w profilu tła!"
                     else:
-                        hint = " Jeśli znajdki nie świecą na różowo, kliknij 'Wyczyść cache i odśwież' i zbliż mapę."
+                        hint = " Jeśli znajdki nie świecą na różowo, kliknij 'Wyczyść cache i odśwież'."
                 else:
                     hint = " Upewnij się, że okno gry jest widoczne, a znajdki świecą na różowo (#FF00FF)."
-                msg = f"Wykryto 0 znajdziek ({iw}x{ih}, tolerancja ±{int(tolerance)}).{hint}"
+                msg = f"Wykryto 0 znajdziek ({iw}x{ih}, {ms} ms, tol ±{int(tolerance)}).{hint}"
             return {
                 "ok": True,
                 "count": len(pts),
@@ -1385,39 +1407,56 @@ class BotEngine:
         except Exception as e:
             return {"ok": False, "count": 0, "message": f"Błąd skanowania: {e}"}
 
-    def _handle_collectible_view(self, sector_key=None, tolerance=30, action_delay=0.45, on_status=None, on_progress=None, total_counter=None):
-        """Switches to a sector (if given), closes obstructing popups, and clicks all detected collectibles."""
+    def _handle_collectible_view(
+        self,
+        sector_key=None,
+        tolerance=30,
+        action_delay=0.25,
+        on_status=None,
+        on_progress=None,
+        total_counter=None,
+        skip_coords=None,
+        tried_out=None,
+        need_focus=False,
+    ):
+        """Switches to a sector (if given), closes any obstructing popup in-memory, and clicks all Pinky collectibles."""
         if self.check_failsafe():
             return 0
 
         if sector_key is not None:
-            if on_status: on_status(f"Sektor {sector_key}: przełączam widok...")
-            self._close_any_obstructing_window(on_status=on_status)
-            # In CDP mode, focus the WebGL <canvas> via JS so we NEVER accidentally open a building popup
-            focused_js = False
-            if hasattr(self.backend, "focus_game_canvas"):
-                focused_js = bool(self.backend.focus_game_canvas())
-            if not focused_js:
-                vw, vh = self.backend.size()
-                self.stable_click(vw // 2, min(200, max(80, vh // 5)), drag_protection=0.02)
-            self.sleep_with_failsafe(0.08)
-            self.backend.press_key(str(sector_key), hold=0.09)
-            self.sleep_with_failsafe(0.60)
+            if on_status: on_status(f"Sektor {sector_key}: skanuję...")
+            if need_focus:
+                focused_js = False
+                if hasattr(self.backend, "focus_game_canvas"):
+                    focused_js = bool(self.backend.focus_game_canvas())
+                if not focused_js:
+                    vw, vh = self.backend.size()
+                    self.stable_click(vw // 2, min(200, max(80, vh // 5)), drag_protection=0.02)
+                self.sleep_with_failsafe(0.05)
+            self.backend.press_key(str(sector_key), hold=0.06)
+            self.sleep_with_failsafe(0.28 if self.turbo_mode else 0.38)
 
         if self.check_failsafe():
             return 0
 
-        self._close_any_obstructing_window(on_status=on_status)
-
+        # Take ONE screenshot per sector and inspect both popup X and Pinky collectibles on it!
         img_bgr = self.backend.screenshot_bgr()
+        if self._close_any_obstructing_window(on_status=on_status, haystack_img=img_bgr):
+            if hasattr(self.backend, "focus_game_canvas"):
+                self.backend.focus_game_canvas()
+            img_bgr = self.backend.screenshot_bgr()
+
         vw, vh = img_bgr.shape[1], img_bgr.shape[0]
         raw_points = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
 
-        # Avoid top/bottom HUD edges (25px margin) to prevent accidental HUD misclicks
-        points = [
-            (px, py) for (px, py) in raw_points
-            if 20 <= px < vw - 20 and 25 <= py < vh - 25 and px >= self.ignore_left
-        ]
+        # Avoid top/bottom HUD edges to prevent accidental HUD misclicks, and skip static already-tried spots
+        points = []
+        for (px, py) in raw_points:
+            if not (25 <= px < vw - 25 and 40 <= py < vh - 50 and px >= self.ignore_left):
+                continue
+            if skip_coords and any(abs(px - sx) <= 18 and abs(py - sy) <= 18 for (sx, sy) in skip_coords):
+                continue
+            points.append((px, py))
 
         label = f"Sektor {sector_key}" if sector_key is not None else "Bieżący widok"
         if not points:
@@ -1429,20 +1468,32 @@ class BotEngine:
         for idx, (px, py) in enumerate(points):
             if self.stop_requested or self.check_failsafe():
                 break
-            self._close_any_obstructing_window(on_status=on_status)
+            # Only check for an accidentally opened building popup AFTER clicking the previous target
+            if idx > 0:
+                if self._close_any_obstructing_window(on_status=on_status):
+                    if hasattr(self.backend, "focus_game_canvas"):
+                        self.backend.focus_game_canvas()
             if on_status: on_status(f"{label}: zbieram znajdkę {idx + 1}/{len(points)} ({px}, {py})")
-            self.stable_click(px + self.offset_x, py + self.offset_y, drag_protection=0.04)
+            self.stable_click(px + self.offset_x, py + self.offset_y, drag_protection=0.025)
             clicked += 1
+            if tried_out is not None:
+                tried_out.append((px, py))
             if total_counter is not None:
                 total_counter[0] += 1
                 if on_progress:
                     on_progress(total_counter[0])
             self.sleep_with_failsafe(action_delay)
 
+        # Clean up any popup accidentally opened by the last click in this sector
+        if clicked > 0 and not self.stop_requested and not self.check_failsafe():
+            if self._close_any_obstructing_window(on_status=on_status):
+                if hasattr(self.backend, "focus_game_canvas"):
+                    self.backend.focus_game_canvas()
+
         return clicked
 
     def run_collectibles(self, config, on_progress=None, on_status=None):
-        """Runs Pinky Clicker collectible gathering across selected sectors (1-9) or current view."""
+        """Runs fast Pinky Clicker collectible gathering across selected sectors (1-9) or current view."""
         self.stop_requested = False
         mode_name = getattr(self.backend, "name", "desktop")
 
@@ -1450,7 +1501,7 @@ class BotEngine:
         scope = config.get("scope", "sectors") # "sectors" or "current"
         sectors = config.get("sectors") or list("123456789")
         loops_mode = config.get("loops", "auto") # "auto" (until 0 found), "0" (infinite), or positive int
-        action_delay = 0.20 if self.turbo_mode else max(0.25, float(self.lag_buffer))
+        action_delay = 0.14 if self.turbo_mode else max(0.18, float(self.lag_buffer))
 
         try:
             with open(self.log_path, "w", encoding="utf-8") as f:
@@ -1467,8 +1518,17 @@ class BotEngine:
                 self._log(f"ERROR CDP: {conn_msg}")
                 return conn_msg
 
-        if on_status: on_status("Rozpoczynam zbieranie znajdziek...")
+        if on_status: on_status("Rozpoczynam szybkie zbieranie znajdziek...")
         if self.check_failsafe(): return "Zatrzymano (ESC)"
+
+        # Calibrate UI scale ONCE (fast-path ~25ms at 1.0x) so fast single-scale UI_X checks work at any DPI
+        self._set_ui_scale(1.0)
+        init_img = self.backend.screenshot_bgr()
+        sc, star_pt, _ = self._detect_ui_scale(self.UI_STAR, init_img, min_confidence=0.68)
+        if star_pt and abs(sc - 1.0) > 0.02:
+            self._set_ui_scale(sc)
+            self._log(f"COLLECTIBLES calibrated ui_scale={self.ui_scale:.3f}")
+        self._close_any_obstructing_window(on_status=on_status, haystack_img=init_img)
 
         total = [0]
 
@@ -1489,30 +1549,43 @@ class BotEngine:
         auto_stop = False
         if str(loops_mode) == "auto":
             auto_stop = True
+            max_loops = 4 # Safety cap so auto mode never spins forever on a static pink decoration
         else:
             try:
                 parsed = int(loops_mode)
                 max_loops = parsed if parsed > 0 else None
             except ValueError:
                 auto_stop = True
+                max_loops = 4
 
+        # Track per-sector coordinates already clicked on earlier loops:
+        # if a clicked pixel cluster did NOT disappear by the next pass, skip it (static decoration, not a collectible!)
+        sector_tried = {}
         loop_num = 0
         while not self.stop_requested and not self.check_failsafe():
             loop_num += 1
             if on_status: on_status(f"Okrążenie wyspy #{loop_num} (sektory: {''.join(str(s) for s in sectors)})...")
             found_in_loop = 0
 
-            for sec in sectors:
+            for sec_idx, sec in enumerate(sectors):
                 if self.stop_requested or self.check_failsafe():
                     break
+                sec_key = str(sec)
+                prev_tried = sector_tried.get(sec_key, [])
+                newly_tried = []
                 found_in_loop += self._handle_collectible_view(
-                    sector_key=str(sec),
+                    sector_key=sec_key,
                     tolerance=tolerance,
                     action_delay=action_delay,
                     on_status=on_status,
                     on_progress=on_progress,
                     total_counter=total,
+                    skip_coords=prev_tried if loop_num > 1 else None,
+                    tried_out=newly_tried,
+                    need_focus=(sec_idx == 0),
                 )
+                if newly_tried:
+                    sector_tried.setdefault(sec_key, []).extend(newly_tried)
 
             self._log(f"COLLECTIBLES loop #{loop_num}: gathered={found_in_loop}, total={total[0]}")
 
@@ -1523,8 +1596,8 @@ class BotEngine:
             if max_loops is not None and loop_num >= max_loops:
                 break
 
-            if on_status: on_status(f"Koniec okrążenia #{loop_num} (zebrano {found_in_loop}). Krótka przerwa...")
-            self.sleep_with_failsafe(1.5)
+            if on_status: on_status(f"Koniec okrążenia #{loop_num} (zebrano {found_in_loop}).")
+            self.sleep_with_failsafe(0.6)
 
         self._log(f"=== COLLECTIBLES SESSION END: Zebrano {total[0]} znajdziek ===")
         return f"Zebrano {total[0]} znajdziek ({loop_num} okr.)."
