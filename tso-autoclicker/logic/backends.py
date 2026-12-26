@@ -182,10 +182,11 @@ class CDPBrowserBackend:
 
     name = "cdp"
 
-    def __init__(self, profile_dir, port=9222, default_url=DEFAULT_TSO_URL):
+    def __init__(self, profile_dir, port=9222, default_url=DEFAULT_TSO_URL, assets_dir=None):
         self.profile_dir = profile_dir
         self.port = int(port)
         self.default_url = default_url
+        self.assets_dir = assets_dir
 
         self._lock = threading.Lock()
         self._ws = None
@@ -201,6 +202,7 @@ class CDPBrowserBackend:
         self._viewport = (1904, 960)
         self._dpr = 1.0
         self._hidden = False
+        self._autoplay_token = 0
 
     @staticmethod
     def _target_window_bounds():
@@ -273,7 +275,7 @@ class CDPBrowserBackend:
             pass
         return None
 
-    def launch_browser(self, url=None, hidden=False):
+    def launch_browser(self, url=None, hidden=False, auto_play=False, on_status=None):
         """Launches (or reuses) a dedicated Chrome window with background WebGL rendering enabled."""
         target_url = url or self.default_url
 
@@ -282,6 +284,9 @@ class CDPBrowserBackend:
             if ok:
                 # Always ensure the window is rescued onto the visible screen if user clicked "Open/Reconnect"
                 self.set_window_hidden(bool(hidden))
+                if auto_play and not self._is_in_game_url(self._tab_url):
+                    self._start_autoplay_async(on_status=on_status)
+                    return ok, "Połączono z oknem gry. Szukam przycisku GRAJ (Auto-Graj)..."
             return ok, ("Połączono z otwartym oknem gry." if ok else msg)
 
         exe = self.find_browser_executable()
@@ -340,7 +345,228 @@ class CDPBrowserBackend:
 
         # Rescue window onto visible monitor (overrides any stale off-screen coordinates saved in Chrome Preferences!)
         self.set_window_hidden(bool(hidden))
+        if auto_play:
+            self._start_autoplay_async(on_status=on_status)
+            return True, "Uruchomiono okno gry. Sprawdzam zapamiętane logowanie i przycisk GRAJ..."
         return True, "Uruchomiono dedykowane okno gry. Zaloguj się w TSO, a potem możesz je schować pod innymi oknami."
+
+    @staticmethod
+    def _is_in_game_url(url):
+        u = (url or "").lower()
+        return ("thesettlersonline" in u or "diesiedleronline" in u) and ("/gra" in u or "/play" in u)
+
+    def _start_autoplay_async(self, on_status=None, timeout=22.0):
+        self._autoplay_token += 1
+        my_token = self._autoplay_token
+
+        def worker():
+            try:
+                self.auto_click_play_button(timeout=timeout, on_status=on_status, token=my_token)
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _find_graj_template(self, img_bgr, confidence=0.78):
+        """Matches web/assets/Graj.png on the homepage screenshot (with multi-scale fallback)."""
+        if not self.assets_dir:
+            return None, 0.0
+        tpl_path = os.path.join(self.assets_dir, "Graj.png")
+        if not os.path.exists(tpl_path):
+            return None, 0.0
+        base = cv2.imread(tpl_path, cv2.IMREAD_COLOR)
+        if base is None:
+            return None, 0.0
+
+        hh, hw = img_bgr.shape[:2]
+        bh, bw = base.shape[:2]
+
+        def try_scale(sc):
+            tw = max(16, int(round(bw * sc)))
+            th = max(16, int(round(bh * sc)))
+            if hh < th or hw < tw:
+                return None, 0.0
+            tpl = base if abs(sc - 1.0) < 0.005 else cv2.resize(
+                base, (tw, th), interpolation=cv2.INTER_AREA if sc < 1.0 else cv2.INTER_CUBIC
+            )
+            res = cv2.matchTemplate(img_bgr, tpl, cv2.TM_CCOEFF_NORMED)
+            _, mv, _, ml = cv2.minMaxLoc(res)
+            return (int(ml[0] + tw // 2), int(ml[1] + th // 2)), float(mv)
+
+        pt, sc = try_scale(1.0)
+        if pt and sc >= confidence:
+            return pt, sc
+
+        best_pt, best_sc = pt, sc
+        for s in (0.80, 0.90, 1.10, 1.25, 1.50, 0.75):
+            p2, s2 = try_scale(s)
+            if p2 and s2 > best_sc:
+                best_pt, best_sc = p2, s2
+        if best_pt and best_sc >= confidence:
+            return best_pt, best_sc
+        return None, best_sc
+
+    def _probe_homepage_play_dom(self):
+        """Inspects TSO homepage DOM to detect remembered login and locate the 'GRAJ'/'Play' button."""
+        js = r"""
+        (() => {
+            const url = String(location.href || '');
+            const ready = document.readyState || '';
+            const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            const isVis = el => {
+                if (!el) return false;
+                const st = getComputedStyle(el);
+                if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+                const r = el.getBoundingClientRect();
+                return r.width >= 20 && r.height >= 16 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+            };
+            const allClickable = Array.from(document.querySelectorAll('a, button, input[type="button"], input[type="submit"], [role="button"]'));
+            let hasLogout = false;
+            let hasLoginBtn = false;
+            let playEl = null;
+
+            for (const el of allClickable) {
+                const href = norm(el.getAttribute('href') || '');
+                const txt = norm(el.innerText || el.textContent || el.getAttribute('title') || el.getAttribute('alt') || el.value || '');
+                const idCls = norm((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : ''));
+                if (href.includes('wyloguj') || href.includes('logout') || href.includes('abmelden') || txt === 'wyloguj' || txt === 'wyloguj się' || txt === 'logout' || txt === 'log out') {
+                    if (isVis(el)) hasLogout = true;
+                }
+                if (txt === 'zaloguj' || txt === 'zaloguj się' || txt === 'log in' || txt === 'login' || txt === 'anmelden') {
+                    if (isVis(el)) hasLoginBtn = true;
+                }
+                if (!playEl && isVis(el)) {
+                    const isPlayHref = href.includes('/graj') || href.includes('/play') || href.includes('/spielen');
+                    const isPlayTxt = txt === 'graj' || txt === 'graj teraz' || txt === 'play' || txt === 'play now' || txt === 'spielen';
+                    const isPlayId = idCls.includes('playnow') || idCls.includes('play-now') || idCls.includes('play_now') || idCls.includes('btn-play');
+                    if (isPlayHref || isPlayTxt || isPlayId) {
+                        const r = el.getBoundingClientRect();
+                        if (r.width >= 40 && r.height >= 26) {
+                            playEl = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, href, txt };
+                        }
+                    }
+                }
+            }
+            // Fallback: check images with alt/src containing graj/play inside visible links
+            if (!playEl) {
+                for (const img of document.querySelectorAll('a img, button img')) {
+                    if (!isVis(img)) continue;
+                    const parent = img.closest('a, button');
+                    const href = norm(parent ? (parent.getAttribute('href') || '') : '');
+                    const alt = norm((img.getAttribute('alt') || '') + ' ' + (img.getAttribute('src') || ''));
+                    if (href.includes('/graj') || href.includes('/play') || alt.includes('graj') || alt.includes('play')) {
+                        const r = img.getBoundingClientRect();
+                        if (r.width >= 40 && r.height >= 26) {
+                            playEl = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, href, txt: alt };
+                            break;
+                        }
+                    }
+                }
+            }
+            return JSON.stringify({
+                url,
+                ready,
+                loggedIn: hasLogout || (playEl && (playEl.href.includes('/graj') || playEl.href.includes('/play'))),
+                loggedOut: hasLoginBtn && !hasLogout && !(playEl && (playEl.href.includes('/graj') || playEl.href.includes('/play'))),
+                playRect: playEl,
+            });
+        })()
+        """
+        try:
+            res = self._cdp("Runtime.evaluate", {"expression": js, "returnByValue": True})
+            val = res.get("result", {}).get("value")
+            if val:
+                return json.loads(val)
+        except Exception:
+            pass
+        return {}
+
+    def _dispatch_css_click(self, css_x, css_y):
+        cx, cy = round(float(css_x), 2), round(float(css_y), 2)
+        self._cdp("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": cx, "y": cy, "button": "none", "buttons": 0})
+        time.sleep(0.04)
+        self._cdp("Input.dispatchMouseEvent", {"type": "mousePressed", "x": cx, "y": cy, "button": "left", "buttons": 1, "clickCount": 1})
+        time.sleep(0.04)
+        self._cdp("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": cx, "y": cy, "button": "left", "buttons": 0, "clickCount": 1})
+
+    def auto_click_play_button(self, timeout=22.0, on_status=None, token=None):
+        """
+        Waits for the TSO homepage to finish loading after browser launch and automatically clicks
+        the 'GRAJ' button if the user's login session is remembered (checks DOM + Graj.png template).
+        """
+        start = time.time()
+        logged_out_since = None
+        clicked_once = False
+
+        while time.time() - start < timeout:
+            if token is not None and token != self._autoplay_token:
+                return False
+            if not self.is_browser_running():
+                return False
+
+            ok, _ = self.ensure_connected()
+            if not ok:
+                time.sleep(0.4)
+                continue
+
+            if self._is_in_game_url(self._tab_url):
+                if on_status:
+                    on_status("🟢 Gra TSO uruchomiona automatycznie (Auto-Graj)!")
+                return True
+
+            probe = self._probe_homepage_play_dom()
+            ready = probe.get("ready", "")
+            logged_in = bool(probe.get("loggedIn"))
+            logged_out = bool(probe.get("loggedOut"))
+            play_rect = probe.get("playRect")
+
+            # Wait at least 3s on loggedOut state so Ubisoft SSO auto-login redirect can complete
+            if ready == "complete" and logged_out and not clicked_once:
+                if logged_out_since is None:
+                    logged_out_since = time.time()
+                elif time.time() - logged_out_since >= 3.0:
+                    if on_status:
+                        on_status("🟡 Logowanie nie jest zapamiętane — zaloguj się ręcznie w oknie gry.")
+                    return False
+            else:
+                logged_out_since = None
+
+            if not clicked_once and ready in ("interactive", "complete"):
+                # Method 1: DOM Play/Graj button (when logged in or direct /graj link)
+                if play_rect and (logged_in or "/gra" in play_rect.get("href", "") or "/play" in play_rect.get("href", "")):
+                    if on_status:
+                        on_status("🎮 Wykryto zapamiętaną sesję — klikam przycisk GRAJ...")
+                    self._dispatch_css_click(play_rect["x"], play_rect["y"])
+                    clicked_once = True
+                    time.sleep(1.2)
+                    continue
+
+                # Method 2: OpenCV template match using Graj.png (exact button graphic)
+                if not logged_out:
+                    try:
+                        shot = self.screenshot_bgr()
+                        pt, sc = self._find_graj_template(shot, confidence=0.78)
+                        if pt:
+                            if on_status:
+                                on_status(f"🎮 Wykryto przycisk GRAJ ({int(sc * 100)}%) — uruchamiam grę...")
+                            self.move_to(pt[0], pt[1])
+                            time.sleep(0.04)
+                            self.mouse_down(pt[0], pt[1])
+                            time.sleep(0.04)
+                            self.mouse_up(pt[0], pt[1])
+                            clicked_once = True
+                            time.sleep(1.2)
+                            continue
+                    except Exception:
+                        pass
+
+            time.sleep(0.5)
+
+        if clicked_once and self._is_in_game_url(self._tab_url):
+            if on_status:
+                on_status("🟢 Gra TSO uruchomiona automatycznie (Auto-Graj)!")
+            return True
+        return False
 
     def _pick_game_tab(self):
         tabs = self._http_json("/json/list", timeout=2.0)

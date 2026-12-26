@@ -29,6 +29,7 @@ const bgBrowserControls = document.getElementById('bgBrowserControls');
 const bgStatusPill = document.getElementById('bgStatusPill');
 const btnLaunchBg = document.getElementById('btnLaunchBg');
 const btnToggleBg = document.getElementById('btnToggleBg');
+const chkAutoPlay = document.getElementById('chkAutoPlay');
 const shortcutHint = document.getElementById('shortcutHint');
 const bulkActionsBar = document.getElementById('bulkActionsBar');
 const collectiblesPanel = document.getElementById('collectiblesPanel');
@@ -112,6 +113,11 @@ async function init() {
 
     const storedMode = getPref('run_mode', 'desktop');
     await setRunMode(storedMode);
+
+    if (chkAutoPlay) {
+        chkAutoPlay.checked = getPref('auto_play', 'true') !== 'false';
+        chkAutoPlay.onchange = () => persistSetting('auto_play', chkAutoPlay.checked);
+    }
 
     // Load saved Collectibles settings
     collectScope.value = getPref('collect_scope', 'sectors');
@@ -239,7 +245,8 @@ btnLaunchBg.onclick = async () => {
     btnLaunchBg.disabled = true;
     statusLine.innerText = 'Uruchamianie dedykowanego okna Chrome dla TSO...';
     try {
-        const res = await eel.launch_background_browser(false)();
+        const autoPlay = chkAutoPlay ? !!chkAutoPlay.checked : true;
+        const res = await eel.launch_background_browser(false, autoPlay)();
         updateBgStatusUI(res.status);
         statusLine.innerText = res.message;
     } catch (e) {

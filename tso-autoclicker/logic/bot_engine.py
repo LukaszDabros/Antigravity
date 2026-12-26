@@ -45,6 +45,15 @@ class BotEngine:
         base_log_dir = log_dir if log_dir else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.log_path = os.path.join(base_log_dir, "bot_execution.log")
 
+        # Treasure search stopwatch dial green-fill ranges (1/4, 2/4, 3/4, 4/4 green)
+        # Prevents ANY confusion between krotkie (~30%), srednie (~53%), dlugie (~76%), bdlugie (~96%)
+        self.STOPWATCH_RANGES = {
+            "krotkie_poszukiwania.png": (0.08, 0.42, 0.28),
+            "srednie_poszukiwania.png": (0.42, 0.64, 0.53),
+            "dlugie_poszukiwania.png": (0.64, 0.87, 0.76),
+            "bdlugie_poszukiwania.png": (0.87, 1.01, 0.96),
+        }
+
         # TSO-style "FailSafe": corner of the screen
         pyautogui.FAILSAFE = True
         pyautogui.PAUSE = 0.01 
@@ -426,6 +435,99 @@ class BotEngine:
             self.sleep_with_failsafe(0.03)
         return False
 
+    @staticmethod
+    def _measure_stopwatch_dial(patch_bgr):
+        """Measures (green_px, cream_px, green_ratio) inside a treasure stopwatch button's central dial."""
+        if patch_bgr is None or patch_bgr.size == 0:
+            return 0, 0, 0.0
+        ih, iw = patch_bgr.shape[:2]
+        if ih < 12 or iw < 12:
+            return 0, 0, 0.0
+        hsv = cv2.cvtColor(patch_bgr, cv2.COLOR_BGR2HSV)
+        green_mask = (hsv[:, :, 0] >= 35) & (hsv[:, :, 0] <= 85) & (hsv[:, :, 1] >= 60) & (hsv[:, :, 2] >= 40)
+        b, g, r = patch_bgr[:, :, 0], patch_bgr[:, :, 1], patch_bgr[:, :, 2]
+        cream_mask = (r >= 175) & (g >= 155) & (b >= 120) & (~green_mask)
+        yy, xx = np.ogrid[:ih, :iw]
+        dial = ((yy - ih * 0.50) / (ih * 0.36)) ** 2 + ((xx - iw * 0.50) / (iw * 0.32)) ** 2 <= 1.0
+        gc = int((green_mask & dial).sum())
+        cc = int((cream_mask & dial).sum())
+        total = gc + cc
+        return gc, cc, (gc / total if total > 0 else 0.0)
+
+    def _locate_treasure_stopwatch(self, target_name, haystack_img, confidence=0.72):
+        """
+        Locates a specific treasure-search stopwatch button (krotkie/srednie/dlugie/bdlugie)
+        by finding ALL visible stopwatch candidates in the explorer submenu and strictly classifying
+        each dial by its green-fill fraction (1/4 vs 2/4 vs 3/4 vs 4/4 green).
+        Guarantees krotkie can NEVER click dlugie (or vice versa)!
+        """
+        if target_name not in self.STOPWATCH_RANGES:
+            return None, 0.0
+
+        min_g, max_g, ideal_g = self.STOPWATCH_RANGES[target_name]
+        # Gather candidate centers from target template first, plus sibling stopwatches as shape detectors
+        # (all 4 share the identical silver stopwatch frame, so even a reconstructed/scaled icon is always found!)
+        search_order = [target_name] + [n for n in self.STOPWATCH_RANGES if n != target_name]
+        cand_conf = max(0.55, float(confidence) - 0.10)
+        min_green_px = max(8, int(round(14 * (self.ui_scale ** 2))))
+        min_dial_px = max(25, int(round(60 * (self.ui_scale ** 2))))
+        nms_r = max(14, self._s(22))
+
+        raw_spots = []
+        hh, hw = haystack_img.shape[:2]
+        for tpl_name in search_order:
+            p = os.path.join(self.script_dir, tpl_name)
+            if not os.path.exists(p):
+                continue
+            tpl = self._load_template(p)
+            if tpl is None or hh < tpl["h"] or hw < tpl["w"]:
+                continue
+            th, tw = tpl["h"], tpl["w"]
+            res = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
+            loc = np.where(res >= cand_conf)
+            if not loc[0].size or len(loc[0]) > 1500:
+                continue
+            scores = res[loc]
+            order = np.argsort(scores)[::-1]
+            for idx in order:
+                ly, lx = int(loc[0][idx]), int(loc[1][idx])
+                cx, cy = lx + tw // 2, ly + th // 2
+                sc = float(scores[idx])
+                # Slight bonus when matched directly by the requested template
+                weighted_sc = sc + (0.06 if tpl_name == target_name else 0.0)
+                if any(abs(cx - s["cx"]) < nms_r and abs(cy - s["cy"]) < nms_r for s in raw_spots):
+                    # Update existing slot if direct template scored better
+                    for s in raw_spots:
+                        if abs(cx - s["cx"]) < nms_r and abs(cy - s["cy"]) < nms_r:
+                            if weighted_sc > s["wscore"]:
+                                s.update({"cx": cx, "cy": cy, "lx": lx, "ly": ly, "tw": tw, "th": th, "score": sc, "wscore": weighted_sc})
+                            break
+                    continue
+                raw_spots.append({
+                    "cx": cx, "cy": cy, "lx": lx, "ly": ly, "tw": tw, "th": th,
+                    "score": sc, "wscore": weighted_sc,
+                })
+
+        best_point = None
+        best_rank = -1.0
+        best_score = 0.0
+        for s in raw_spots:
+            patch = haystack_img[s["ly"]:s["ly"] + s["th"], s["lx"]:s["lx"] + s["tw"]]
+            gc, cc, ratio = self._measure_stopwatch_dial(patch)
+            # Reject greyed-out/disabled buttons or non-stopwatch false positives
+            if gc < min_green_px or (gc + cc) < min_dial_px:
+                continue
+            if min_g <= ratio < max_g:
+                # Prefer closest green ratio to ideal + strongest template score
+                dist_penalty = abs(ratio - ideal_g) * 0.5
+                rank = s["wscore"] - dist_penalty
+                if rank > best_rank:
+                    best_rank = rank
+                    best_score = max(s["score"], confidence)
+                    best_point = Point(s["cx"], s["cy"])
+
+        return best_point, best_score
+
     def find_and_click(self, image_name, timeout=5, offset_x=0, offset_y=0, confidence=0.80, ready_indicator=None, on_status=None, region=None, auto_scale=False):
         """Fast search & click with color verification, optional smart submenu early-exit, and ESC."""
         if on_status: on_status(f"Szukam: {image_name}...")
@@ -454,7 +556,9 @@ class BotEngine:
             ox, oy = (int(region[0]), int(region[1])) if region else (0, 0)
             haystack_img = self.backend.screenshot_bgr(region=region) if region else self.backend.screenshot_bgr()
             haystack_gray = cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
-            if auto_scale and not check_active:
+            if image_name in self.STOPWATCH_RANGES:
+                pos, score = self._locate_treasure_stopwatch(image_name, haystack_img, confidence=eff_conf)
+            elif auto_scale and not check_active:
                 sc, pos, score = self._detect_ui_scale(image_name, haystack_img, min_confidence=eff_conf)
                 if pos and score >= eff_conf and abs(sc - self.ui_scale) > 0.01:
                     self._set_ui_scale(sc)
@@ -876,8 +980,9 @@ class BotEngine:
                 success = False
                 break
             ready_ind = None
-            if idx == 1 and step.endswith("_poszukiwania.png") and step != "krotkie_poszukiwania.png":
-                ready_ind = "krotkie_poszukiwania.png"
+            if idx == 1 and step.endswith("_poszukiwania.png"):
+                # Use an always-unlocked sibling stopwatch to confirm the treasure submenu has rendered
+                ready_ind = "dlugie_poszukiwania.png" if step == "srednie_poszukiwania.png" else "srednie_poszukiwania.png"
                 current_timeout = 2.4
             elif idx == 0:
                 current_timeout = 2.8

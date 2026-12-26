@@ -33,8 +33,12 @@ SETTINGS_FILE = os.path.join(APP_DATA_DIR, "user_settings.json")
 eel.init(os.path.join(RESOURCE_DIR, 'web'))
 
 desktop_backend = DesktopBackend()
-cdp_backend = CDPBrowserBackend(profile_dir=os.path.join(APP_DATA_DIR, '.tso_chrome_profile'))
-bot = BotEngine(os.path.join(RESOURCE_DIR, 'web', 'assets'), backend=desktop_backend, log_dir=APP_DATA_DIR)
+ASSETS_DIR = os.path.join(RESOURCE_DIR, 'web', 'assets')
+cdp_backend = CDPBrowserBackend(
+    profile_dir=os.path.join(APP_DATA_DIR, '.tso_chrome_profile'),
+    assets_dir=ASSETS_DIR,
+)
+bot = BotEngine(ASSETS_DIR, backend=desktop_backend, log_dir=APP_DATA_DIR)
 
 # --- TASK MAPPINGS ---
 EXPLORER_TASK_MAP = {
@@ -182,8 +186,12 @@ def set_run_mode(mode):
     return {"mode": bot.backend.name}
 
 @eel.expose
-def launch_background_browser(hidden=False):
-    ok, msg = cdp_backend.launch_browser(hidden=bool(hidden))
+def launch_background_browser(hidden=False, auto_play=True):
+    ok, msg = cdp_backend.launch_browser(
+        hidden=bool(hidden),
+        auto_play=bool(auto_play),
+        on_status=eel.on_status_update,
+    )
     return {"ok": ok, "message": msg, "status": cdp_backend.get_status()}
 
 @eel.expose
