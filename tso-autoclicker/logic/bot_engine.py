@@ -238,7 +238,7 @@ class BotEngine:
 
         # Fast-path: check current ui_scale (default 1.0) first
         pos0, score0 = self._opencv_locate(full_path, haystack_img, confidence=0.0, scale=self.ui_scale)
-        if pos0 and score0 >= 0.84:
+        if pos0 and score0 >= 0.76:
             return self.ui_scale, pos0, float(score0)
 
         best_scale = self.ui_scale
@@ -1029,20 +1029,21 @@ class BotEngine:
         return True
 
     def _adaptive_step_scroll(self, scroll_pos, bot_type="explorer"):
-        """Scrolls gently (~2 rows = 140px) using 2x120-unit notches with minimal screenshot overhead."""
+        """Scrolls gently (~2 rows = 140px) with reliable Unity WebGL hover settle and fallback."""
         direction_sign = 1 if bot_type == "geologist" else -1
         before_bgr, _, _ = self._grab_menu_bgr()
         before_gray = cv2.cvtColor(before_bgr, cv2.COLOR_BGR2GRAY)
 
         self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.03)
-        # Send 2 gentle standard notches (exact 2-row 140px step measured in TSO) then check once
+        # Brief hover settle so Unity WebGL registers the cursor inside the Star Menu scroll area
+        self.sleep_with_failsafe(0.05)
         for _ in range(2):
             if self.check_failsafe(): break
             self.backend.scroll(120 * direction_sign)
-            self.sleep_with_failsafe(0.03)
+            self.sleep_with_failsafe(0.035)
 
         self._park_cursor()
-        self.sleep_with_failsafe(0.09)
+        self.sleep_with_failsafe(0.15)
 
         curr_bgr, _, _ = self._grab_menu_bgr()
         curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
@@ -1051,9 +1052,13 @@ class BotEngine:
         # Fallback if WebGL ignored the first gentle batch (not yet at end)
         if not moved and not self.check_failsafe():
             self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.02)
-            self.backend.scroll(240 * direction_sign)
+            self.sleep_with_failsafe(0.06)
+            for _ in range(3):
+                if self.check_failsafe(): break
+                self.backend.scroll(160 * direction_sign)
+                self.sleep_with_failsafe(0.03)
             self._park_cursor()
-            self.sleep_with_failsafe(0.10)
+            self.sleep_with_failsafe(0.20)
             curr_bgr, _, _ = self._grab_menu_bgr()
             curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
             moved = self._roi_changed(before_gray, curr_gray)
@@ -1064,6 +1069,9 @@ class BotEngine:
             else:
                 self.shift_blacklist(-self.scroll_step_y)
             self.scroll_step_idx += 1
+        else:
+            diff_val = float(np.mean(np.abs(before_gray.astype(np.float32) - curr_gray.astype(np.float32))))
+            self._log(f"SCROLL no-move at scroll_idx={self.scroll_step_idx} (diff={diff_val:.2f})")
         return moved
 
     def execute_task_cycle(self, explorer_files, explorer_tasks, scroll_pos, bot_type="explorer", on_status=None):
@@ -1113,46 +1121,92 @@ class BotEngine:
                 f"dpr={getattr(self.backend, '_dpr', 1.0)}, url={getattr(self.backend, '_tab_url', '')}"
             )
         
-        if on_status: on_status("Bot startuje (kalibracja widoku)...")
+        if on_status: on_status("Bot startuje...")
         if self.check_failsafe(): return "Zatrzymano (ESC)"
         
-        # 1. Check if Star Menu is already open (Ekipa tab visible) with automatic UI-scale calibration!
-        ekipa_pos = self.find_image(self.UI_EKIPA, timeout=0.6, confidence=0.68, on_status=on_status, auto_scale=True)
-        star_pos = None
+        # 1. Fast 1.0x check on a SINGLE screenshot first (never run slow 22-scale sweeps inside a poll loop!)
+        init_shot = self.backend.screenshot_bgr()
+        ekipa_pos, ekipa_sc = self._opencv_locate(os.path.join(self.script_dir, self.UI_EKIPA), init_shot, confidence=0.68)
+        star_pos, star_sc = self._opencv_locate(os.path.join(self.script_dir, self.UI_STAR), init_shot, confidence=0.68)
+
+        # Only run ONE multi-scale calibration pass if NEITHER ekipa nor star matched at 1.0x (scaled monitor/DPI)
+        if not ekipa_pos and not star_pos:
+            if on_status: on_status("Kalibracja skali UI...")
+            sc_e, pos_e, score_e = self._detect_ui_scale(self.UI_EKIPA, init_shot, min_confidence=0.66)
+            if pos_e:
+                self._set_ui_scale(sc_e)
+                ekipa_pos = pos_e
+                star_pos = self.find_image(self.UI_STAR, timeout=0.3, confidence=0.66)
+            else:
+                sc_s, pos_s, score_s = self._detect_ui_scale(self.UI_STAR, init_shot, min_confidence=0.66)
+                if pos_s:
+                    self._set_ui_scale(sc_s)
+                    star_pos = pos_s
+
         if ekipa_pos:
             if on_status: on_status(f"Menu Gwiazdy jest już otwarte (skala UI: {int(round(self.ui_scale * 100))}%).")
-            star_pos = self.find_image(self.UI_STAR, timeout=0.4, confidence=0.68, on_status=on_status)
         else:
-            star_pos = self.find_and_click(self.UI_STAR, timeout=10, confidence=0.68, on_status=on_status, auto_scale=True)
+            if not star_pos:
+                star_pos = self.find_and_click(self.UI_STAR, timeout=8, confidence=0.68, on_status=on_status)
+            else:
+                if on_status: on_status(f"Otwieram Menu Gwiazdy ({star_pos.x}, {star_pos.y})...")
+                self.stable_click(star_pos.x + self.offset_x, star_pos.y + self.offset_y, on_status=on_status)
             if not star_pos:
                 self._log(f"ERROR: Could not find gwiazda.png (screen={self.backend.size()}, ui_scale={self.ui_scale})")
                 return "Nie znaleziono Menu Gwiazdy (upewnij się, że gra jest w pełni załadowana i widoczna)."
-            # Move cursor slightly away from star button so tooltip never overlaps the opening Star Menu
+
+            # Move cursor slightly away and GIVE Unity WebGL 0.50s to render the Star Menu before polling!
             self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
-            # Wait patiently (up to 4.5s) for Star Menu to finish rendering on slower PCs & refine ui_scale on ekipa.png!
-            ekipa_pos = self.find_image(self.UI_EKIPA, timeout=4.5, confidence=0.68, on_status=on_status, auto_scale=True)
+            self.sleep_with_failsafe(0.50)
+
+            # Fast single-scale poll (30ms/frame) so we NEVER block 4.5s on a stale pre-open screenshot!
+            ekipa_pos = self.find_image(self.UI_EKIPA, timeout=3.5, confidence=0.66, on_status=on_status)
             if not ekipa_pos:
-                # Retry clicking Star once in case first click only focused the browser/canvas
+                # One-shot scale check on a FRESH screenshot before ever retrying the Star click
+                fresh = self.backend.screenshot_bgr()
+                sc_e, pos_e, _ = self._detect_ui_scale(self.UI_EKIPA, fresh, min_confidence=0.64)
+                if pos_e:
+                    self._set_ui_scale(sc_e)
+                    ekipa_pos = pos_e
+            if not ekipa_pos:
+                # Only retry clicking Star if Ekipa truly never appeared (e.g. first click only focused canvas)
                 self._log("WARN: ekipa.png not visible after first star click -> retrying star click")
                 self.stable_click(star_pos.x + self.offset_x, star_pos.y + self.offset_y, on_status=on_status)
                 self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
-                ekipa_pos = self.find_image(self.UI_EKIPA, timeout=4.0, confidence=0.68, on_status=on_status, auto_scale=True)
+                self.sleep_with_failsafe(0.55)
+                ekipa_pos = self.find_image(self.UI_EKIPA, timeout=3.5, confidence=0.66, on_status=on_status)
 
         if not ekipa_pos:
             self._log(f"ERROR: Could not find ekipa.png after opening Star Menu (star={star_pos}, ui_scale={self.ui_scale})")
             return "Otwarto Menu Gwiazdy, ale nie znaleziono zakładki Ekipa. Sprawdź skalę gry lub przybliżenie przeglądarki."
 
-        # 2. ENSURE PIN IS ON — search ONLY in the Star Menu's top-right header box relative to ekipa_pos
-        # so we NEVER accidentally click a golden roof/building on the island map!
+        # 2. ENSURE PIN IS ON — compare BOTH pinezka_on and pinezka_off on the same top-right header ROI
+        # so the smaller round head of pinezka_on (~0.67 match inside pinezka_off) NEVER fools us into skipping pinning!
         pin_roi = self._pin_search_region(ekipa_pos)
-        pin_pos = self.find_image(self.UI_PIN_ON, timeout=0.6, confidence=0.68, on_status=on_status, region=pin_roi)
-        if pin_pos:
-            if on_status: on_status("Menu jest już przypięte.")
-        else:
-            pin_pos = self.find_and_click(self.UI_PIN_OFF, timeout=1.6, confidence=0.68, on_status=on_status, region=pin_roi)
-            if not pin_pos:
-                if on_status: on_status("Nie wykryto pinezki — kontynuuję z obliczoną geometrią Menu Gwiazdy.")
+        pin_pos = None
+        pin_deadline = time.time() + 1.6
+        pin_on_path = os.path.join(self.script_dir, self.UI_PIN_ON)
+        pin_off_path = os.path.join(self.script_dir, self.UI_PIN_OFF)
+        pin_conf = self._effective_conf(0.68)
+        while time.time() < pin_deadline:
             if self.check_failsafe(): return "Zatrzymano (ESC)"
+            ox, oy = (int(pin_roi[0]), int(pin_roi[1])) if pin_roi else (0, 0)
+            shot = self.backend.screenshot_bgr(region=pin_roi) if pin_roi else self.backend.screenshot_bgr()
+            pos_on, sc_on = self._opencv_locate(pin_on_path, shot, confidence=0.0)
+            pos_off, sc_off = self._opencv_locate(pin_off_path, shot, confidence=0.0)
+            if pos_off and sc_off >= pin_conf and sc_off >= (sc_on - 0.02):
+                pin_pos = Point(ox + pos_off.x, oy + pos_off.y)
+                if on_status: on_status(f"Przypinam Menu Gwiazdy ({int(sc_off*100)}% vs on={int(sc_on*100)}%)...")
+                self.stable_click(pin_pos.x + self.offset_x, pin_pos.y + self.offset_y, on_status=on_status)
+                self.sleep_with_failsafe(0.18)
+                break
+            if pos_on and sc_on >= max(pin_conf, 0.72) and sc_on > sc_off + 0.02:
+                pin_pos = Point(ox + pos_on.x, oy + pos_on.y)
+                if on_status: on_status(f"Menu jest już przypięte ({int(sc_on*100)}%).")
+                break
+            self.sleep_with_failsafe(0.05)
+        if not pin_pos:
+            if on_status: on_status("Nie wykryto pinezki — kontynuuję z obliczoną geometrią Menu Gwiazdy.")
 
         # Validate pin geometry & cross-check ui_scale from known 1.0x Star Menu dimensions (dx=388, dy=351)
         if self._is_valid_star_pin(ekipa_pos, pin_pos):
@@ -1250,7 +1304,8 @@ class BotEngine:
                 moved = self._adaptive_step_scroll(scroll_pos, bot_type=bot_type)
                 if not moved:
                     unchanged_scrolls += 1
-                    if unchanged_scrolls >= 2:
+                    if unchanged_scrolls >= 3:
+                        self._log(f"END OF LIST reached at scroll_idx={self.scroll_step_idx} (unchanged={unchanged_scrolls})")
                         break
                 else:
                     unchanged_scrolls = 0

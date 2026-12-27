@@ -607,7 +607,16 @@ class CDPBrowserBackend:
 
             ws_url = tab["webSocketDebuggerUrl"]
             try:
-                self._ws = ws_connect(ws_url, max_size=50 * 1024 * 1024, open_timeout=5.0, close_timeout=2.0)
+                # Disable RFC6455 keepalive pings on local 127.0.0.1 CDP socket:
+                # Chrome DevTools often ignores pings during heavy WebGL frames, causing 1011 disconnects!
+                self._ws = ws_connect(
+                    ws_url,
+                    max_size=50 * 1024 * 1024,
+                    open_timeout=5.0,
+                    close_timeout=2.0,
+                    ping_interval=None,
+                    ping_timeout=None,
+                )
                 self._target_id = tab.get("id")
                 self._tab_title = tab.get("title", "")
                 self._tab_url = tab.get("url", "")
@@ -657,8 +666,8 @@ class CDPBrowserBackend:
         with self._lock:
             self._close_ws_unlocked()
 
-    def _cdp(self, method, params=None):
-        """Sends a synchronous CDP command over WebSocket and returns its result dict."""
+    def _cdp_once(self, method, params=None):
+        """Sends one synchronous CDP command over the active WebSocket."""
         with self._lock:
             if self._ws is None:
                 raise RuntimeError("CDP WebSocket nie jest połączony.")
@@ -677,13 +686,26 @@ class CDPBrowserBackend:
                         raise RuntimeError(f"CDP {method} error: {data['error']}")
                     return data.get("result", {})
 
+    def _cdp(self, method, params=None):
+        """Sends a synchronous CDP command with transparent 1-retry reconnect if the socket ever drops."""
+        try:
+            return self._cdp_once(method, params)
+        except Exception as first_err:
+            # Never auto-retry if it was a logical CDP protocol error rather than a dropped socket
+            if str(first_err).startswith(f"CDP {method} error:"):
+                raise
+            ok, _ = self.connect()
+            if not ok:
+                raise first_err
+            return self._cdp_once(method, params)
+
     def _browser_cdp(self, method, params=None):
         """Executes a browser-level CDP command (e.g. Browser.setWindowBounds) on /json/version WS."""
         info = self._http_json("/json/version", timeout=2.0)
         bws_url = info.get("webSocketDebuggerUrl")
         if not bws_url:
             raise RuntimeError("Brak browser-level webSocketDebuggerUrl")
-        with ws_connect(bws_url, open_timeout=3.0, close_timeout=1.0) as bws:
+        with ws_connect(bws_url, open_timeout=3.0, close_timeout=1.0, ping_interval=None, ping_timeout=None) as bws:
             payload = {"id": 1, "method": method}
             if params:
                 payload["params"] = params
