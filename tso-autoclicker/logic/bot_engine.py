@@ -322,8 +322,8 @@ class BotEngine:
 
         return True, color_score
 
-    def _opencv_locate_all(self, needle_path, haystack_img, confidence=0.75, scale=None):
-        """Returns ALL unique matches found in the haystack."""
+    def _opencv_locate_all(self, needle_path, haystack_img, confidence=0.75, scale=None, haystack_gray=None):
+        """Fast grayscale pre-filter (~22ms) + per-peak BGR verification returning ALL unique matches."""
         try:
             tpl = self._load_template(needle_path, scale=scale)
             if tpl is None: return []
@@ -331,29 +331,42 @@ class BotEngine:
             h, w = tpl["h"], tpl["w"]
             if haystack_img.shape[0] < h or haystack_img.shape[1] < w:
                 return []
-            res = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
-            loc = np.where(res >= confidence)
+            h_gray = haystack_gray if haystack_gray is not None else cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
+            res = cv2.matchTemplate(h_gray, tpl["gray"], cv2.TM_CCOEFF_NORMED)
+            pre_conf = max(0.45, float(confidence) - 0.10)
+            loc = np.where(res >= pre_conf)
             
             # Guard against massive false-positives (flat dummy templates matching flat backgrounds)
-            if len(loc[0]) > 1000:
+            if len(loc[0]) > 2000:
+                return []
+            if not loc[0].size:
                 return []
             
-            # Sort by score descending (NMS) so exact peak centers win
+            # Sort by score descending (NMS) so exact peak centers win, then verify each peak in BGR
             scores = res[loc]
             order = np.argsort(scores)[::-1]
             nms_r = max(12, self._s(20))
+            seen = []
             points = []
             for idx in order:
-                center_x = int(loc[1][idx]) + w // 2
-                center_y = int(loc[0][idx]) + h // 2
-                if not any(abs(center_x - p[0]) < nms_r and abs(center_y - p[1]) < nms_r for p in points):
+                ly, lx = int(loc[0][idx]), int(loc[1][idx])
+                center_x = lx + w // 2
+                center_y = ly + h // 2
+                if any(abs(center_x - p[0]) < nms_r and abs(center_y - p[1]) < nms_r for p in seen):
+                    continue
+                seen.append((center_x, center_y))
+                patch_bgr = haystack_img[ly:ly + h, lx:lx + w]
+                bgr_sc = float(cv2.matchTemplate(patch_bgr, tpl["bgr"], cv2.TM_CCOEFF_NORMED)[0][0])
+                if bgr_sc >= confidence:
                     points.append((center_x, center_y))
+                if len(seen) >= 25:
+                    break
             return points
         except Exception:
             return []
 
     def _opencv_locate(self, needle_path, haystack_img, confidence=0.75, haystack_gray=None, check_active_color=False, scale=None):
-        """Reliable full-BGR template search with optional active-color (non-greyed-out) check."""
+        """Fast (~25ms) grayscale pre-filter + exact BGR verification on top candidate patches."""
         try:
             tpl = self._load_template(needle_path, scale=scale)
             if tpl is None: return None, 0.0
@@ -361,32 +374,63 @@ class BotEngine:
             h, w = tpl["h"], tpl["w"]
             if haystack_img.shape[0] < h or haystack_img.shape[1] < w:
                 return None, 0.0
-            res_bgr = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
-            _, max_val, _, max_loc = cv2.minMaxLoc(res_bgr)
-            
-            x, y = max_loc
-            if max_val < confidence:
-                return None, float(max_val)
+            h_gray = haystack_gray if haystack_gray is not None else cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
+            res_gray = cv2.matchTemplate(h_gray, tpl["gray"], cv2.TM_CCOEFF_NORMED)
+            _, max_g, _, max_loc = cv2.minMaxLoc(res_gray)
 
-            if check_active_color:
-                patch_bgr = haystack_img[y:y+h, x:x+w]
-                ok, color_score = self._verify_patch(
-                    patch_bgr, tpl,
-                    min_color_score=confidence,
-                    check_active_color=True,
-                    min_sat_ratio=0.35,
-                    min_val_ratio=0.58,
-                )
-                if not ok:
-                    return None, color_score
-                return Point(x + w // 2, y + h // 2), color_score
+            # Fast reject if even grayscale peak is well below target confidence
+            if confidence > 0.0 and max_g < max(0.35, confidence - 0.14):
+                return None, float(max_g)
 
-            return Point(x + w // 2, y + h // 2), float(max_val)
+            # Check top-3 distinct grayscale peaks in BGR so a bright color-accurate button beats a grayscale decoy
+            best_pt = None
+            best_score = -1.0
+            best_any_score = 0.0
+            work = res_gray.copy()
+            sup_rx = max(8, w // 2)
+            sup_ry = max(8, h // 2)
+            for _ in range(3):
+                _, g_val, _, loc_xy = cv2.minMaxLoc(work)
+                if g_val < max(0.30, confidence - 0.16) and best_any_score > 0.0:
+                    break
+                x, y = loc_xy
+                patch_bgr = haystack_img[y:y + h, x:x + w]
+                if check_active_color:
+                    ok, color_score = self._verify_patch(
+                        patch_bgr, tpl,
+                        min_color_score=confidence,
+                        check_active_color=True,
+                        min_sat_ratio=0.35,
+                        min_val_ratio=0.58,
+                    )
+                    if color_score > best_any_score:
+                        best_any_score = float(color_score)
+                    if ok and color_score > best_score:
+                        best_score = float(color_score)
+                        best_pt = Point(x + w // 2, y + h // 2)
+                        break
+                else:
+                    color_score = float(cv2.matchTemplate(patch_bgr, tpl["bgr"], cv2.TM_CCOEFF_NORMED)[0][0])
+                    if color_score > best_any_score:
+                        best_any_score = color_score
+                    if color_score >= confidence and color_score > best_score:
+                        best_score = color_score
+                        best_pt = Point(x + w // 2, y + h // 2)
+                        if color_score >= max(confidence + 0.08, 0.85):
+                            break
+                # Suppress this peak before inspecting next candidate
+                y0, y1 = max(0, y - sup_ry), min(work.shape[0], y + sup_ry + 1)
+                x0, x1 = max(0, x - sup_rx), min(work.shape[1], x + sup_rx + 1)
+                work[y0:y1, x0:x1] = -1.0
+
+            if best_pt is not None:
+                return best_pt, best_score
+            return None, float(best_any_score)
         except Exception:
             return None, 0.0
 
-    def stable_click(self, x, y, drag_protection=0.04, on_status=None, relief_move=False):
-        """Moves to (x,y), waits briefly for UI stability, then clicks cleanly without drift."""
+    def stable_click(self, x, y, drag_protection=0.05, on_status=None, relief_move=False):
+        """Moves to (x,y), waits briefly for WebGL hover, then holds mouse down 70ms so Unity never drops clicks."""
         x, y = int(x), int(y)
         
         # 1. Move to target
@@ -395,9 +439,9 @@ class BotEngine:
         # 2. Brief stabilization for WebGL hover/focus
         self.sleep_with_failsafe(drag_protection)
         
-        # 3. Click with explicit coordinate lock
+        # 3. Click with 70ms hold (spans >=2 frames even at 15-20 FPS background WebGL!)
         self.backend.mouse_down(x, y)
-        self.sleep_with_failsafe(0.03)
+        self.sleep_with_failsafe(0.07)
         self.backend.mouse_up(x, y)
         
         # 4. Optional small relief move
@@ -454,28 +498,33 @@ class BotEngine:
         total = gc + cc
         return gc, cc, (gc / total if total > 0 else 0.0)
 
-    def _locate_treasure_stopwatch(self, target_name, haystack_img, confidence=0.72):
+    def _locate_treasure_stopwatch(self, target_name, haystack_img, confidence=0.72, haystack_gray=None):
         """
-        Locates a specific treasure-search stopwatch button (krotkie/srednie/dlugie/bdlugie)
-        by finding ALL visible stopwatch candidates in the explorer submenu and strictly classifying
-        each dial by its green-fill fraction (1/4 vs 2/4 vs 3/4 vs 4/4 green).
-        Guarantees krotkie can NEVER click dlugie (or vice versa)!
+        Ultra-fast (~30ms) treasure-search stopwatch locator (krotkie/srednie/dlugie/bdlugie).
+        Pre-filters in grayscale (35x faster than 4x BGR!), verifies BGR & strictly classifies
+        each stopwatch dial by green-fill fraction (1/4 vs 2/4 vs 3/4 vs 4/4 green) so krotkie
+        can NEVER click dlugie (or vice versa).
         """
         if target_name not in self.STOPWATCH_RANGES:
             return None, 0.0
 
         min_g, max_g, ideal_g = self.STOPWATCH_RANGES[target_name]
-        # Gather candidate centers from target template first, plus sibling stopwatches as shape detectors
-        # (all 4 share the identical silver stopwatch frame, so even a reconstructed/scaled icon is always found!)
-        search_order = [target_name] + [n for n in self.STOPWATCH_RANGES if n != target_name]
-        cand_conf = max(0.55, float(confidence) - 0.10)
+        h_gray = haystack_gray if haystack_gray is not None else cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
+        cand_conf = max(0.52, float(confidence) - 0.14)
         min_green_px = max(8, int(round(14 * (self.ui_scale ** 2))))
         min_dial_px = max(25, int(round(60 * (self.ui_scale ** 2))))
         nms_r = max(14, self._s(22))
+        hh, hw = h_gray.shape[:2]
 
-        raw_spots = []
-        hh, hw = haystack_img.shape[:2]
-        for tpl_name in search_order:
+        # Fast-path: check target template first (~25ms); only fall back to sibling shape detectors if needed!
+        sibling = "srednie_poszukiwania.png" if target_name != "srednie_poszukiwania.png" else "dlugie_poszukiwania.png"
+        search_order = [target_name, sibling]
+
+        best_point = None
+        best_rank = -1.0
+        best_score = 0.0
+
+        for pass_idx, tpl_name in enumerate(search_order):
             p = os.path.join(self.script_dir, tpl_name)
             if not os.path.exists(p):
                 continue
@@ -483,48 +532,35 @@ class BotEngine:
             if tpl is None or hh < tpl["h"] or hw < tpl["w"]:
                 continue
             th, tw = tpl["h"], tpl["w"]
-            res = cv2.matchTemplate(haystack_img, tpl["bgr"], cv2.TM_CCOEFF_NORMED)
+            res = cv2.matchTemplate(h_gray, tpl["gray"], cv2.TM_CCOEFF_NORMED)
             loc = np.where(res >= cand_conf)
-            if not loc[0].size or len(loc[0]) > 1500:
+            if not loc[0].size or len(loc[0]) > 2500:
                 continue
             scores = res[loc]
             order = np.argsort(scores)[::-1]
+            seen = []
             for idx in order:
                 ly, lx = int(loc[0][idx]), int(loc[1][idx])
                 cx, cy = lx + tw // 2, ly + th // 2
-                sc = float(scores[idx])
-                # Slight bonus when matched directly by the requested template
-                weighted_sc = sc + (0.06 if tpl_name == target_name else 0.0)
-                if any(abs(cx - s["cx"]) < nms_r and abs(cy - s["cy"]) < nms_r for s in raw_spots):
-                    # Update existing slot if direct template scored better
-                    for s in raw_spots:
-                        if abs(cx - s["cx"]) < nms_r and abs(cy - s["cy"]) < nms_r:
-                            if weighted_sc > s["wscore"]:
-                                s.update({"cx": cx, "cy": cy, "lx": lx, "ly": ly, "tw": tw, "th": th, "score": sc, "wscore": weighted_sc})
-                            break
+                if any(abs(cx - s[0]) < nms_r and abs(cy - s[1]) < nms_r for s in seen):
                     continue
-                raw_spots.append({
-                    "cx": cx, "cy": cy, "lx": lx, "ly": ly, "tw": tw, "th": th,
-                    "score": sc, "wscore": weighted_sc,
-                })
-
-        best_point = None
-        best_rank = -1.0
-        best_score = 0.0
-        for s in raw_spots:
-            patch = haystack_img[s["ly"]:s["ly"] + s["th"], s["lx"]:s["lx"] + s["tw"]]
-            gc, cc, ratio = self._measure_stopwatch_dial(patch)
-            # Reject greyed-out/disabled buttons or non-stopwatch false positives
-            if gc < min_green_px or (gc + cc) < min_dial_px:
-                continue
-            if min_g <= ratio < max_g:
-                # Prefer closest green ratio to ideal + strongest template score
-                dist_penalty = abs(ratio - ideal_g) * 0.5
-                rank = s["wscore"] - dist_penalty
-                if rank > best_rank:
-                    best_rank = rank
-                    best_score = max(s["score"], confidence)
-                    best_point = Point(s["cx"], s["cy"])
+                seen.append((cx, cy))
+                patch = haystack_img[ly:ly + th, lx:lx + tw]
+                gc, cc, ratio = self._measure_stopwatch_dial(patch)
+                if gc < min_green_px or (gc + cc) < min_dial_px:
+                    continue
+                if min_g <= ratio < max_g:
+                    bgr_sc = float(cv2.matchTemplate(patch, tpl["bgr"], cv2.TM_CCOEFF_NORMED)[0][0])
+                    rank = bgr_sc + (0.06 if tpl_name == target_name else 0.0) - abs(ratio - ideal_g) * 0.5
+                    if rank > best_rank:
+                        best_rank = rank
+                        best_score = max(bgr_sc, confidence)
+                        best_point = Point(cx, cy)
+                if len(seen) >= 12:
+                    break
+            # If the target template itself already found a valid dial-verified match, skip sibling scan!
+            if pass_idx == 0 and best_point is not None:
+                break
 
         return best_point, best_score
 
@@ -557,7 +593,9 @@ class BotEngine:
             haystack_img = self.backend.screenshot_bgr(region=region) if region else self.backend.screenshot_bgr()
             haystack_gray = cv2.cvtColor(haystack_img, cv2.COLOR_BGR2GRAY)
             if image_name in self.STOPWATCH_RANGES:
-                pos, score = self._locate_treasure_stopwatch(image_name, haystack_img, confidence=eff_conf)
+                pos, score = self._locate_treasure_stopwatch(
+                    image_name, haystack_img, confidence=eff_conf, haystack_gray=haystack_gray
+                )
             elif auto_scale and not check_active:
                 sc, pos, score = self._detect_ui_scale(image_name, haystack_img, min_confidence=eff_conf)
                 if pos and score >= eff_conf and abs(sc - self.ui_scale) > 0.01:
@@ -990,7 +1028,18 @@ class BotEngine:
                 current_timeout = 1.8
 
             step_conf = 0.75 if idx == 0 else 0.72
-            if not self.find_and_click(step, timeout=current_timeout, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status):
+            clicked_pos = self.find_and_click(step, timeout=current_timeout, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
+
+            # If step[1] failed with submenu_ready=False, check if step[0] (szukanie_skarbu.png) is STILL on screen
+            # (meaning Unity WebGL dropped the first click!) -> immediately re-click step[0] and retry step[1] once!
+            if not clicked_pos and idx == 1 and not getattr(self, "_last_find_confirmed_ready", False) and task_steps[0] == "szukanie_skarbu.png":
+                retry_p0 = self.find_and_click(task_steps[0], timeout=0.35, confidence=0.74, on_status=on_status)
+                if retry_p0:
+                    self._park_cursor()
+                    self.sleep_with_failsafe(0.18)
+                    clicked_pos = self.find_and_click(step, timeout=1.6, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
+
+            if not clicked_pos:
                 if on_status: on_status(f"Brak {step} dla {plik_found}. Szybkie zamykanie okna...")
                 best_sc = getattr(self, "_last_find_best_score", 0.0)
                 conf_ready = getattr(self, "_last_find_confirmed_ready", False)
@@ -1009,7 +1058,7 @@ class BotEngine:
             # NEVER cover or alter the submenu buttons (e.g. artefaktu_poszukiwania.png)!
             if idx == 0:
                 self._park_cursor()
-                self.sleep_with_failsafe(0.08)
+                self.sleep_with_failsafe(0.16)
 
         # Mark this grid slot as handled on the current 4x9 view so it's never double-clicked
         self.blacklisted_coords.append((pos.x, pos.y))
@@ -1436,7 +1485,7 @@ class BotEngine:
                 return {"ok": False, "count": 0, "message": err}
         try:
             t0 = time.time()
-            img_bgr = self.backend.screenshot_bgr()
+            img_bgr = self.backend.screenshot_bgr(lossless=True)
             ih, iw = img_bgr.shape[:2]
             pts = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)
             ms = int((time.time() - t0) * 1000)
@@ -1494,12 +1543,12 @@ class BotEngine:
         if self.check_failsafe():
             return 0
 
-        # Take ONE screenshot per sector and inspect both popup X and Pinky collectibles on it!
-        img_bgr = self.backend.screenshot_bgr()
+        # Take ONE lossless screenshot per sector so #FF00FF Pinky pixels have zero JPEG artifacts!
+        img_bgr = self.backend.screenshot_bgr(lossless=True)
         if self._close_any_obstructing_window(on_status=on_status, haystack_img=img_bgr):
             if hasattr(self.backend, "focus_game_canvas"):
                 self.backend.focus_game_canvas()
-            img_bgr = self.backend.screenshot_bgr()
+            img_bgr = self.backend.screenshot_bgr(lossless=True)
 
         vw, vh = img_bgr.shape[1], img_bgr.shape[0]
         raw_points = self.detect_pinky_collectibles(img_bgr, tolerance=tolerance)

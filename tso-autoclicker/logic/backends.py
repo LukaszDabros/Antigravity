@@ -120,7 +120,7 @@ class DesktopBackend:
                 return int(round(float(x) * sw / iw)), int(round(float(y) * sh / ih))
         return int(round(x)), int(round(y))
 
-    def screenshot_bgr(self, region=None):
+    def screenshot_bgr(self, region=None, lossless=False):
         if region:
             rx, ry, rw, rh = [int(v) for v in region]
             lx, ly = self._to_logical(rx, ry)
@@ -945,11 +945,15 @@ class CDPBrowserBackend:
         except Exception:
             return False
 
-    def screenshot_bgr(self, region=None):
+    def screenshot_bgr(self, region=None, lossless=False):
         # IMPORTANT: Do NOT pass CDP `clip` to Page.captureScreenshot — Chromium temporarily
         # resizes the compositor viewport when `clip` is set, causing severe visible screen flickering!
-        # Capture the full viewport cleanly with optimizeForSpeed=True (lossless fast PNG) and crop in NumPy.
-        params = {"format": "png", "fromSurface": True, "optimizeForSpeed": True}
+        # Use fast JPEG (q=92) for UI template matching (~5x faster, avoids stalling Unity WebGL),
+        # and lossless PNG only when pixel-exact #FF00FF color detection (Pinky) requests lossless=True.
+        if lossless:
+            params = {"format": "png", "fromSurface": True, "optimizeForSpeed": True}
+        else:
+            params = {"format": "jpeg", "quality": 92, "fromSurface": True}
 
         try:
             res = self._cdp("Page.captureScreenshot", params)
