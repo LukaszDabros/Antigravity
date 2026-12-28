@@ -991,7 +991,7 @@ class CDPBrowserBackend:
         cx, cy = self._to_css(self._cur_x, self._cur_y)
         self._cdp(
             "Input.dispatchMouseEvent",
-            {"type": "mouseMoved", "x": cx, "y": cy, "button": "none", "buttons": 0},
+            {"type": "mouseMoved", "x": cx, "y": cy, "button": "none", "buttons": 0, "pointerType": "mouse"},
         )
 
     def move_rel(self, dx, dy, duration=0.02):
@@ -1010,6 +1010,7 @@ class CDPBrowserBackend:
                 "button": "left",
                 "buttons": 1,
                 "clickCount": 1,
+                "pointerType": "mouse",
             },
         )
 
@@ -1026,6 +1027,7 @@ class CDPBrowserBackend:
                 "button": "left",
                 "buttons": 0,
                 "clickCount": 1,
+                "pointerType": "mouse",
             },
         )
 

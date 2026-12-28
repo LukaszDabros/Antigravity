@@ -455,20 +455,37 @@ class BotEngine:
         except Exception:
             return None, 0.0
 
-    def stable_click(self, x, y, drag_protection=0.05, on_status=None, relief_move=False):
-        """Moves to (x,y), waits briefly for WebGL hover, then holds mouse down 70ms so Unity never drops clicks."""
+    def stable_click(self, x, y, drag_protection=None, on_status=None, relief_move=False):
+        """
+        Unity WebGL-safe click:
+        1. Moves to (x, y) and waits for Unity EventSystem to process OnPointerEnter.
+        2. Holds mouse button down (95-160ms) so Unity processes OnPointerDown across a full frame.
+        3. Releases mouse button AND keeps cursor stationary on (x, y) for 120-200ms BEFORE returning,
+           so subsequent _park_cursor() / move_to() NEVER cancels OnPointerClick in the same Unity frame!
+        """
         x, y = int(x), int(y)
-        
-        # 1. Move to target
+        lag = max(0.1, float(self.lag_buffer))
+        if self.turbo_mode:
+            pre_hover = 0.07 if drag_protection is None else max(0.05, float(drag_protection))
+            hold_ms = 0.10
+            post_stay = 0.12
+        else:
+            scale_extra = min(0.08, max(0.0, (lag - 0.3) * 0.05))
+            pre_hover = (0.09 + scale_extra) if drag_protection is None else max(0.06, float(drag_protection))
+            hold_ms = 0.12 + scale_extra
+            post_stay = 0.15 + scale_extra
+
+        # 1. Move to target and let Unity register hover
         self.backend.move_to(x, y, duration=0.02)
+        self.sleep_with_failsafe(pre_hover)
         
-        # 2. Brief stabilization for WebGL hover/focus
-        self.sleep_with_failsafe(drag_protection)
-        
-        # 3. Click with 70ms hold (spans >=2 frames even at 15-20 FPS background WebGL!)
+        # 2. Press & hold across >= 1-2 Unity WebGL frames
         self.backend.mouse_down(x, y)
-        self.sleep_with_failsafe(0.07)
+        self.sleep_with_failsafe(hold_ms)
         self.backend.mouse_up(x, y)
+
+        # 3. CRITICAL: Keep cursor on target after release so Unity finishes OnPointerClick before cursor moves!
+        self.sleep_with_failsafe(post_stay)
         
         # 4. Optional small relief move
         if relief_move:
@@ -1056,6 +1073,14 @@ class BotEngine:
 
             step_conf = 0.75 if idx == 0 else 0.72
             clicked_pos = self.find_and_click(step, timeout=current_timeout, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
+
+            # Recovery 0: If step[0] wasn't found (explorer/geologist popup didn't open on first click),
+            # click the specialist slot ONCE more cleanly before giving up!
+            if not clicked_pos and idx == 0 and getattr(self, "_last_find_best_score", 0.0) < 0.68 and self._find_specialist_popup_x() is None:
+                self._log(f"RETRY clicking specialist {plik_found} at ({pos.x},{pos.y}) because popup didn't open")
+                self.stable_click(final_x, final_y, on_status=on_status, relief_move=False)
+                self.sleep_with_failsafe(self._step_delay("after_unit"))
+                clicked_pos = self.find_and_click(step, timeout=1.8, confidence=step_conf, on_status=on_status)
 
             # Recovery 1: If explorer step[1] failed with submenu_ready=False, check if step[0] (szukanie_skarbu.png)
             # is still on screen (Unity dropped the click) -> re-click step[0] and retry step[1] once!
