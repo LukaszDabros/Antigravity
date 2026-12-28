@@ -30,6 +30,7 @@ from logic.backends import DesktopBackend, CDPBrowserBackend
 # CONFIGURATION
 SCRIPT_DIR = RESOURCE_DIR
 SETTINGS_FILE = os.path.join(APP_DATA_DIR, "user_settings.json")
+PRESETS_FILE = os.path.join(APP_DATA_DIR, "search_presets.json")
 eel.init(os.path.join(RESOURCE_DIR, 'web'))
 
 desktop_backend = DesktopBackend()
@@ -166,6 +167,64 @@ def save_user_settings(partial):
         return True
     except Exception:
         return False
+
+
+def _read_presets_store():
+    default_store = {"explorer": {}, "geologist": {}}
+    try:
+        if os.path.exists(PRESETS_FILE):
+            with open(PRESETS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return {
+                        "explorer": data.get("explorer") if isinstance(data.get("explorer"), dict) else {},
+                        "geologist": data.get("geologist") if isinstance(data.get("geologist"), dict) else {},
+                    }
+    except Exception:
+        pass
+    return default_store
+
+
+def _write_presets_store(store):
+    with open(PRESETS_FILE, "w", encoding="utf-8") as f:
+        json.dump(store, f, ensure_ascii=False, indent=2)
+
+
+@eel.expose
+def get_presets():
+    return _read_presets_store()
+
+
+@eel.expose
+def save_preset(tab_type, name, payload):
+    tab = "geologist" if tab_type == "geologist" else "explorer"
+    clean_name = str(name or "").strip()
+    if not clean_name:
+        return {"ok": False, "message": "Podaj nazwę szablonu!", "presets": _read_presets_store()}
+    try:
+        store = _read_presets_store()
+        store[tab][clean_name] = {
+            "selectedUnits": list(payload.get("selectedUnits", [])),
+            "globalTask": str(payload.get("globalTask", "")),
+            "individualTasks": dict(payload.get("individualTasks", {})),
+        }
+        _write_presets_store(store)
+        return {"ok": True, "name": clean_name, "presets": store}
+    except Exception as e:
+        return {"ok": False, "message": f"Błąd zapisu szablonu: {e}", "presets": _read_presets_store()}
+
+
+@eel.expose
+def delete_preset(tab_type, name):
+    tab = "geologist" if tab_type == "geologist" else "explorer"
+    clean_name = str(name or "").strip()
+    try:
+        store = _read_presets_store()
+        removed = store[tab].pop(clean_name, None) is not None
+        _write_presets_store(store)
+        return {"ok": removed, "presets": store}
+    except Exception as e:
+        return {"ok": False, "message": f"Błąd usuwania szablonu: {e}", "presets": _read_presets_store()}
 
 
 @eel.expose

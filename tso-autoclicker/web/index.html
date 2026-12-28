@@ -39,6 +39,16 @@
                 </div>
             </div>
 
+            <div class="presets-bar" id="presetsBar">
+                <span class="presets-label">📜 Szablon:</span>
+                <select id="presetSelect" class="btn-royal preset-select-inline">
+                    <option value="">— Brak wybranego szablonu —</option>
+                </select>
+                <button id="btnLoadPreset" class="btn-royal small" type="button" title="Wczytaj ponownie wybrany szablon" disabled>📂 Wczytaj</button>
+                <button id="btnSavePreset" class="btn-royal small gold-trimmed" type="button" title="Zapisz aktualnie zaznaczonych specjalistów i ich zadania jako szablon">💾 Zapisz</button>
+                <button id="btnDeletePreset" class="btn-royal small" type="button" title="Usuń wybrany szablon" disabled>🗑️</button>
+            </div>
+
             <div class="bulk-actions" id="bulkActionsBar">
                 <select id="bulkTaskSelect" class="btn-royal task-select-inline">
                     <!-- Options injected by JS based on tab -->
@@ -163,6 +173,19 @@
              <div class="modal-actions">
                  <button id="saveTask" class="btn-royal green">ZAPISZ</button>
                  <button id="cancelTask" class="btn-royal">ANULUJ</button>
+             </div>
+        </div>
+    </div>
+
+    <!-- SAVE PRESET MODAL -->
+    <div id="presetModal" class="modal" style="display:none;">
+        <div class="modal-parchment">
+             <h2>📜 Zapisz Szablon</h2>
+             <p id="presetModalSummary">Zapisz bieżący układ jednostek i zadań:</p>
+             <input type="text" id="presetNameInput" class="royal-input" placeholder="np. Marmur + Żelazo lub Długie + Krótkie" maxlength="60">
+             <div class="modal-actions">
+                 <button id="confirmSavePreset" class="btn-royal green">ZAPISZ</button>
+                 <button id="cancelSavePreset" class="btn-royal">ANULUJ</button>
              </div>
         </div>
     </div>

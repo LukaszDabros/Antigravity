@@ -200,6 +200,40 @@ html, body {
     color: #264207;
 }
 
+/* PRESETS BAR */
+.presets-bar {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    margin-bottom: 5px;
+    background: linear-gradient(180deg, rgba(212, 157, 53, 0.16) 0%, rgba(92, 58, 29, 0.12) 100%);
+    border: 1px solid rgba(138, 94, 30, 0.55);
+    border-radius: 4px;
+    flex-wrap: wrap;
+}
+
+.presets-label {
+    font-family: 'MedievalSharp', Georgia, serif;
+    font-size: 0.88em;
+    font-weight: bold;
+    color: var(--ink-dark);
+    white-space: nowrap;
+}
+
+.preset-select-inline {
+    width: auto !important;
+    min-width: 195px;
+    max-width: 260px;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    font-family: 'Gentium Book Plus', Georgia, serif !important;
+    font-weight: bold;
+    font-size: 0.86em !important;
+}
+
 /* BULK ACTIONS BAR */
 .bulk-actions {
     flex: 0 0 auto;
@@ -402,6 +436,7 @@ main {
 }
 
 .explorer-grid.hidden,
+.presets-bar.hidden,
 .bulk-actions.hidden,
 .collectibles-panel.hidden,
 #sectorsConfig.hidden,
@@ -473,7 +508,26 @@ main {
     color: var(--ink-dark);
 }
 
-.collectibles-row select {
+.collectibles-row .royal-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    margin: 8px 0;
+    background: #fff9e6;
+    border: 2px solid var(--wood-mid);
+    border-radius: 4px;
+    font-family: 'Gentium Book Plus', Georgia, serif;
+    font-size: 0.95em;
+    color: var(--ink-dark);
+}
+
+.royal-input:focus {
+    outline: none;
+    border-color: var(--gold-dark);
+    box-shadow: 0 0 0 2px rgba(212, 157, 53, 0.45);
+}
+
+select {
     margin: 2px 0 0 0;
 }
 
@@ -728,6 +782,25 @@ input[type="range"]::-webkit-slider-thumb {
     justify-content: center;
     gap: 10px;
     margin-top: 8px;
+}
+
+.royal-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    margin: 8px 0;
+    background: #fff9e6;
+    border: 2px solid var(--wood-mid);
+    border-radius: 4px;
+    font-family: 'Gentium Book Plus', Georgia, serif;
+    font-size: 0.95em;
+    color: var(--ink-dark);
+}
+
+.royal-input:focus {
+    outline: none;
+    border-color: var(--gold-dark);
+    box-shadow: 0 0 0 2px rgba(212, 157, 53, 0.45);
 }
 
 select {

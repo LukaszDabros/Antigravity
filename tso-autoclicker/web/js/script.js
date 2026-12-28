@@ -10,11 +10,22 @@ let selectedExplorers = new Set();
 let selectedGeologists = new Set();
 let selectedSectors = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
 let individualTasks = {}; // name -> taskKey
+let allPresets = { explorer: {}, geologist: {} };
+let activePresetName = { explorer: '', geologist: '' };
+let tabGlobalTasks = { explorer: 'short_treasure', geologist: 'stone' };
 
 // DOM Elements
 const unitGrid = document.getElementById('unitGrid');
 const statusLine = document.getElementById('statusLine');
 const bulkTaskSelect = document.getElementById('bulkTaskSelect');
+const presetsBar = document.getElementById('presetsBar');
+const presetSelect = document.getElementById('presetSelect');
+const btnLoadPreset = document.getElementById('btnLoadPreset');
+const btnSavePreset = document.getElementById('btnSavePreset');
+const btnDeletePreset = document.getElementById('btnDeletePreset');
+const presetModal = document.getElementById('presetModal');
+const presetModalSummary = document.getElementById('presetModalSummary');
+const presetNameInput = document.getElementById('presetNameInput');
 const btnStart = document.getElementById('btnStart');
 const btnStop = document.getElementById('btnStop');
 const chkTurbo = document.getElementById('chkTurbo');
@@ -126,6 +137,26 @@ async function init() {
     valTolerance.innerText = collectTolerance.value;
     sectorsConfig.classList.toggle('hidden', collectScope.value !== 'sectors');
     renderSectorChips();
+
+    // Load saved search presets and auto-restore last used preset for each tab
+    try {
+        const loaded = await eel.get_presets()();
+        if (loaded && typeof loaded === 'object') {
+            allPresets = {
+                explorer: loaded.explorer || {},
+                geologist: loaded.geologist || {}
+            };
+        }
+    } catch (e) {}
+
+    const lastExpPreset = getPref('last_preset_explorer', '');
+    if (lastExpPreset && allPresets.explorer[lastExpPreset]) {
+        applyPreset('explorer', lastExpPreset, true);
+    }
+    const lastGeoPreset = getPref('last_preset_geologist', '');
+    if (lastGeoPreset && allPresets.geologist[lastGeoPreset]) {
+        applyPreset('geologist', lastGeoPreset, true);
+    }
 
     switchTab('explorer');
 }
@@ -300,6 +331,7 @@ function switchTab(tab) {
     document.getElementById('tabCollectibles').classList.toggle('active', tab === 'collectibles');
     
     const isCollectibles = (tab === 'collectibles');
+    if (presetsBar) presetsBar.classList.toggle('hidden', isCollectibles);
     bulkActionsBar.classList.toggle('hidden', isCollectibles);
     unitGrid.classList.toggle('hidden', isCollectibles);
     collectiblesPanel.classList.toggle('hidden', !isCollectibles);
@@ -307,9 +339,174 @@ function switchTab(tab) {
     if (!isCollectibles) {
         const tasks = tab === 'explorer' ? EXPLORER_TASKS : GEOLOGIST_TASKS;
         bulkTaskSelect.innerHTML = tasks.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        if (tabGlobalTasks[tab] && tasks.some(t => t.id === tabGlobalTasks[tab])) {
+            bulkTaskSelect.value = tabGlobalTasks[tab];
+        }
+        renderPresetDropdown();
         renderGrid();
     }
 }
+
+function renderPresetDropdown() {
+    if (!presetSelect || activeTab === 'collectibles') return;
+    const map = allPresets[activeTab] || {};
+    const names = Object.keys(map).sort((a, b) => a.localeCompare(b, 'pl'));
+    const cur = activePresetName[activeTab] || '';
+
+    presetSelect.innerHTML = `<option value="">— Wybierz szablon (${names.length}) —</option>` +
+        names.map(name => {
+            const p = map[name];
+            const cnt = (p && Array.isArray(p.selectedUnits)) ? p.selectedUnits.length : 0;
+            const esc = name.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            return `<option value="${esc}">${esc} (${cnt})</option>`;
+        }).join('');
+
+    presetSelect.value = (cur && map[cur]) ? cur : '';
+    const hasSelected = !!presetSelect.value;
+    btnLoadPreset.disabled = !hasSelected;
+    btnDeletePreset.disabled = !hasSelected;
+}
+
+function applyPreset(tab, name, silent = false) {
+    const map = allPresets[tab] || {};
+    const preset = map[name];
+    if (!preset) return false;
+
+    const list = tab === 'explorer' ? allExplorers : allGeologists;
+    const tasks = tab === 'explorer' ? EXPLORER_TASKS : GEOLOGIST_TASKS;
+    const validNames = new Set(list.map(u => u.name));
+    const validTaskIds = new Set(tasks.map(t => t.id));
+    const targetSet = tab === 'explorer' ? selectedExplorers : selectedGeologists;
+
+    targetSet.clear();
+    // Clear previous individual task overrides for this tab's units so preset applies cleanly
+    list.forEach(u => { delete individualTasks[u.name]; });
+
+    if (preset.globalTask && validTaskIds.has(preset.globalTask)) {
+        tabGlobalTasks[tab] = preset.globalTask;
+        if (activeTab === tab) bulkTaskSelect.value = preset.globalTask;
+    }
+
+    (preset.selectedUnits || []).forEach(uName => {
+        if (validNames.has(uName)) targetSet.add(uName);
+    });
+
+    const ind = preset.individualTasks || {};
+    Object.keys(ind).forEach(uName => {
+        if (validNames.has(uName) && validTaskIds.has(ind[uName])) {
+            individualTasks[uName] = ind[uName];
+        }
+    });
+
+    activePresetName[tab] = name;
+    persistSetting(`last_preset_${tab}`, name);
+
+    if (activeTab === tab) {
+        renderPresetDropdown();
+        renderGrid();
+    }
+    if (!silent) {
+        statusLine.innerText = `📜 Wczytano szablon „${name}” (${targetSet.size} jedn.).`;
+    }
+    return true;
+}
+
+presetSelect.onchange = () => {
+    const name = presetSelect.value;
+    btnLoadPreset.disabled = !name;
+    btnDeletePreset.disabled = !name;
+    if (name) {
+        applyPreset(activeTab, name, false);
+    } else {
+        activePresetName[activeTab] = '';
+        persistSetting(`last_preset_${activeTab}`, '');
+    }
+};
+
+btnLoadPreset.onclick = () => {
+    const name = presetSelect.value;
+    if (name) applyPreset(activeTab, name, false);
+};
+
+btnSavePreset.onclick = () => {
+    if (activeTab === 'collectibles') return;
+    const set = activeTab === 'explorer' ? selectedExplorers : selectedGeologists;
+    if (set.size === 0) {
+        alert('Najpierw zaznacz przynajmniej jedną jednostkę, aby zapisać szablon!');
+        return;
+    }
+    const label = activeTab === 'explorer' ? 'odkrywców' : 'geologów';
+    presetModalSummary.innerText = `Zapisze ${set.size} zaznaczonych ${label} oraz ich przypisane zadania.`;
+    presetNameInput.value = activePresetName[activeTab] || '';
+    presetModal.style.display = 'flex';
+    setTimeout(() => { presetNameInput.focus(); presetNameInput.select(); }, 30);
+};
+
+async function confirmSavePresetAction() {
+    const name = (presetNameInput.value || '').trim();
+    if (!name) {
+        alert('Wpisz nazwę szablonu (np. "Długie + Krótkie" albo "Marmur + Żelazo").');
+        presetNameInput.focus();
+        return;
+    }
+    const tab = activeTab;
+    const list = tab === 'explorer' ? allExplorers : allGeologists;
+    const set = tab === 'explorer' ? selectedExplorers : selectedGeologists;
+    const selectedArr = list.filter(u => set.has(u.name)).map(u => u.name);
+    const perUnit = {};
+    selectedArr.forEach(uName => {
+        perUnit[uName] = individualTasks[uName] || bulkTaskSelect.value;
+    });
+
+    const payload = {
+        selectedUnits: selectedArr,
+        globalTask: bulkTaskSelect.value,
+        individualTasks: perUnit
+    };
+
+    try {
+        const res = await eel.save_preset(tab, name, payload)();
+        if (res && res.ok) {
+            allPresets = res.presets;
+            activePresetName[tab] = res.name;
+            persistSetting(`last_preset_${tab}`, res.name);
+            presetModal.style.display = 'none';
+            renderPresetDropdown();
+            statusLine.innerText = `💾 Zapisano szablon „${res.name}” (${selectedArr.length} jedn.).`;
+        } else {
+            alert((res && res.message) || 'Nie udało się zapisać szablonu.');
+        }
+    } catch (e) {
+        alert('Błąd podczas zapisu szablonu.');
+    }
+}
+
+document.getElementById('confirmSavePreset').onclick = confirmSavePresetAction;
+document.getElementById('cancelSavePreset').onclick = () => {
+    presetModal.style.display = 'none';
+};
+presetNameInput.onkeydown = (e) => {
+    if (e.key === 'Enter') confirmSavePresetAction();
+    else if (e.key === 'Escape') presetModal.style.display = 'none';
+};
+
+btnDeletePreset.onclick = async () => {
+    const name = presetSelect.value;
+    if (!name) return;
+    if (!confirm(`Czy na pewno usunąć szablon „${name}”?`)) return;
+    try {
+        const res = await eel.delete_preset(activeTab, name)();
+        if (res && res.presets) {
+            allPresets = res.presets;
+        }
+        activePresetName[activeTab] = '';
+        persistSetting(`last_preset_${activeTab}`, '');
+        renderPresetDropdown();
+        statusLine.innerText = `🗑️ Usunięto szablon „${name}”.`;
+    } catch (e) {
+        statusLine.innerText = 'Błąd podczas usuwania szablonu.';
+    }
+};
 
 function renderGrid() {
     const list = activeTab === 'explorer' ? allExplorers : allGeologists;
@@ -370,6 +567,7 @@ document.getElementById('btnSetAllTasks').onclick = () => {
 };
 
 bulkTaskSelect.onchange = () => {
+    if (activeTab !== 'collectibles') tabGlobalTasks[activeTab] = bulkTaskSelect.value;
     renderGrid();
 };
 
