@@ -86,10 +86,11 @@ function syncLagDisplay() {
     if (valLagBadge) valLagBadge.innerText = val;
     if (chkTurbo.checked) {
         calibContent.classList.add('turbo-override');
-        lagHint.innerText = "Tryb TURBO jest włączony — bot używa minimalnej przerwy 0.05s (odznacz TURBO, aby użyć suwaka).";
+        lagHint.innerText = "Tryb TURBO jest włączony — bot używa szybkich przerw 0.10–0.22s (odznacz TURBO, aby sterować tempem suwakiem).";
     } else {
         calibContent.classList.remove('turbo-override');
-        lagHint.innerText = `Przerwa po wysłaniu specjalisty: ${val}s (bufor na lag serwera).`;
+        const stepMs = Math.max(0.28, Math.min(2.0, parseFloat(val) * 0.65)).toFixed(2);
+        lagHint.innerText = `Tempo suwaka: ${val}s między specjalistami, ~${stepMs}s między kliknięciami w oknie (działa od razu!).`;
     }
 }
 
@@ -117,7 +118,7 @@ async function init() {
     chkTurbo.checked = storedTurbo;
     await eel.set_turbo_mode(storedTurbo)();
     
-    const storedLag = getPref('lag_buffer_v2', '0.2');
+    const storedLag = getPref('lag_buffer_v2', '0.5');
     lagBuffer.value = storedLag;
     syncLagDisplay();
     await eel.update_lag_buffer(parseFloat(storedLag))();
@@ -668,12 +669,14 @@ chkTurbo.onchange = async () => {
     await eel.set_turbo_mode(chkTurbo.checked)();
 };
 
-lagBuffer.oninput = async () => {
+async function syncLagSliderToBackend() {
     syncLagDisplay();
     const val = parseFloat(lagBuffer.value);
     persistSetting('lag_buffer_v2', val);
     await eel.update_lag_buffer(val)();
-};
+}
+lagBuffer.oninput = syncLagSliderToBackend;
+lagBuffer.onchange = syncLagSliderToBackend;
 
 // EEL CALLBACKS
 eel.expose(on_bot_progress);

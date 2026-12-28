@@ -22,7 +22,7 @@ class BotEngine:
         self.offset_x = 0
         self.offset_y = 0
         self.ignore_left = 0   # Default: no ignore zone (replaces hardcoded 260px which blocked Star Menu)
-        self.lag_buffer = 0.2   # Configurable lag buffer (s) - fast thanks to click_history + active-color check
+        self.lag_buffer = 0.5   # Configurable lag buffer (s) - controls pacing of EVERY step + server confirmation
         
         # UI Elements
         self.UI_STAR = "gwiazda.png"
@@ -79,9 +79,35 @@ class BotEngine:
         self.lag_buffer = float(val)
 
     def set_turbo_mode(self, enabled):
-        """Toggles Turbo Mode (batch dispatch without lag wait)."""
+        """Toggles Turbo Mode (fast dispatch overriding manual lag slider)."""
         self.turbo_mode = bool(enabled)
         if not enabled: self.click_history = []
+
+    def _step_delay(self, kind):
+        """
+        Computes step-specific pacing from self.lag_buffer (when TURBO is off) so moving the
+        delay slider visibly slows down / speeds up EVERY step (unit click -> skill -> green OK -> server confirm).
+        """
+        if self.turbo_mode:
+            return {
+                "after_unit": 0.16,
+                "after_step0": 0.20,
+                "after_step1": 0.18,
+                "after_send": 0.22,
+                "between_units": 0.10,
+            }.get(kind, 0.15)
+        lag = max(0.1, float(self.lag_buffer))
+        if kind == "after_unit":
+            return max(0.22, min(1.6, lag * 0.50))
+        if kind == "after_step0":
+            return max(0.28, min(2.0, lag * 0.65))
+        if kind == "after_step1":
+            return max(0.28, min(2.0, lag * 0.65))
+        if kind == "after_send":
+            return max(0.30, min(2.0, lag * 0.60))
+        if kind == "between_units":
+            return lag
+        return max(0.20, lag * 0.50)
 
     def _s(self, px):
         """Scales a 1.0x baseline pixel distance by the detected UI scale factor."""
@@ -959,17 +985,18 @@ class BotEngine:
         popup_xs.sort(key=lambda pt: pt[1])
         return popup_xs[0]
 
-    def _wait_popup_closed(self, timeout=1.2):
-        """Waits until the specialist popup window has completely closed so it NEVER covers the 4x9 Star Menu."""
+    def _wait_popup_closed(self, timeout=1.6):
+        """Waits until the specialist popup window has completely closed. Returns True if closed, False if still open."""
         # Brief initial settle so TSO WebGL processes the Send/Close click
-        self.sleep_with_failsafe(0.16)
+        self.sleep_with_failsafe(0.18)
         start = time.time()
         while time.time() - start < timeout:
             if self.check_failsafe():
-                return
+                return False
             if self._find_specialist_popup_x() is None:
-                return
-            self.sleep_with_failsafe(0.05)
+                return True
+            self.sleep_with_failsafe(0.06)
+        return self._find_specialist_popup_x() is None
 
     def _close_specialist_window(self, idx, on_status=None):
         """Quickly closes the specialist popup window without ever closing the Star Menu."""
@@ -996,7 +1023,7 @@ class BotEngine:
         self._wait_popup_closed(timeout=1.0)
 
     def _dispatch_single_candidate(self, cand, explorer_tasks, bot_type="explorer", on_status=None):
-        """Clicks a single specialist from the 4x9 page queue and assigns their configured task."""
+        """Clicks a single specialist from the 4x9 page queue and assigns their configured task with confirmed server send."""
         plik_found = cand["file"]
         pos = Point(cand["x"], cand["y"])
         final_x = pos.x + self.offset_x
@@ -1006,7 +1033,7 @@ class BotEngine:
         self.stable_click(final_x, final_y, on_status=on_status, relief_move=False)
         self.click_history.append((pos.x, pos.y, time.time()))
         self.last_explorer_pos = pos
-        self.sleep_with_failsafe(0.14)
+        self.sleep_with_failsafe(self._step_delay("after_unit"))
 
         task_steps = explorer_tasks.get(plik_found, [])
         success = True
@@ -1021,23 +1048,34 @@ class BotEngine:
             if idx == 1 and step.endswith("_poszukiwania.png"):
                 # Use an always-unlocked sibling stopwatch to confirm the treasure submenu has rendered
                 ready_ind = "dlugie_poszukiwania.png" if step == "srednie_poszukiwania.png" else "srednie_poszukiwania.png"
-                current_timeout = 2.4
+                current_timeout = 2.6
             elif idx == 0:
-                current_timeout = 2.8
+                current_timeout = 3.0
             else:
-                current_timeout = 1.8
+                current_timeout = 2.4
 
             step_conf = 0.75 if idx == 0 else 0.72
             clicked_pos = self.find_and_click(step, timeout=current_timeout, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
 
-            # If step[1] failed with submenu_ready=False, check if step[0] (szukanie_skarbu.png) is STILL on screen
-            # (meaning Unity WebGL dropped the first click!) -> immediately re-click step[0] and retry step[1] once!
+            # Recovery 1: If explorer step[1] failed with submenu_ready=False, check if step[0] (szukanie_skarbu.png)
+            # is still on screen (Unity dropped the click) -> re-click step[0] and retry step[1] once!
             if not clicked_pos and idx == 1 and not getattr(self, "_last_find_confirmed_ready", False) and task_steps[0] == "szukanie_skarbu.png":
-                retry_p0 = self.find_and_click(task_steps[0], timeout=0.35, confidence=0.74, on_status=on_status)
+                retry_p0 = self.find_and_click(task_steps[0], timeout=0.40, confidence=0.74, on_status=on_status)
                 if retry_p0:
                     self._park_cursor()
-                    self.sleep_with_failsafe(0.18)
-                    clicked_pos = self.find_and_click(step, timeout=1.6, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
+                    self.sleep_with_failsafe(self._step_delay("after_step0"))
+                    clicked_pos = self.find_and_click(step, timeout=1.8, confidence=step_conf, ready_indicator=ready_ind, on_status=on_status)
+
+            # Recovery 2: If wyslij_zielony.png failed with high BGR score (>=0.78), the button was still greyed-out
+            # (previous skill/deposit click hadn't registered or settled) -> re-click previous step once & retry green OK!
+            if not clicked_pos and step == "wyslij_zielony.png" and idx > 0 and getattr(self, "_last_find_best_score", 0.0) >= 0.78:
+                prev_step = task_steps[idx - 1]
+                self._log(f"RETRY prev step[{idx - 1}]={prev_step} because wyslij_zielony was greyed-out (best={self._last_find_best_score:.2f})")
+                retry_prev = self.find_and_click(prev_step, timeout=0.50, confidence=0.70, on_status=on_status)
+                if retry_prev:
+                    self._park_cursor()
+                    self.sleep_with_failsafe(max(0.32, self._step_delay("after_step1")))
+                    clicked_pos = self.find_and_click(step, timeout=1.5, confidence=step_conf, on_status=on_status)
 
             if not clicked_pos:
                 if on_status: on_status(f"Brak {step} dla {plik_found}. Szybkie zamykanie okna...")
@@ -1051,14 +1089,19 @@ class BotEngine:
                 success = False
                 failed_step_idx = idx
                 # Only permanently blacklist if submenu genuinely loaded without this skill (not transient click lag!)
-                confirmed_missing_skill = (idx > 0 and (conf_ready or ready_ind is None))
+                confirmed_missing_skill = (idx > 0 and step != "wyslij_zielony.png" and (conf_ready or ready_ind is None))
                 break
 
-            # Park cursor immediately after clicking step 0 (szukanie_skarbu.png) so hover glow/tooltips
-            # NEVER cover or alter the submenu buttons (e.g. artefaktu_poszukiwania.png)!
-            if idx == 0:
+            # Park cursor and give TSO / server proper settle delay after EACH step (controlled by lag_buffer slider!)
+            if step == "wyslij_zielony.png":
                 self._park_cursor()
-                self.sleep_with_failsafe(0.16)
+                self.sleep_with_failsafe(self._step_delay("after_send"))
+            elif idx == 0:
+                self._park_cursor()
+                self.sleep_with_failsafe(self._step_delay("after_step0"))
+            else:
+                self._park_cursor()
+                self.sleep_with_failsafe(self._step_delay("after_step1"))
 
         # Mark this grid slot as handled on the current 4x9 view so it's never double-clicked
         self.blacklisted_coords.append((pos.x, pos.y))
@@ -1071,28 +1114,47 @@ class BotEngine:
                 self.pass_blacklist.append((self.scroll_step_idx + 1, pos.x, shifted_y))
             return False
 
-        # Immediately park cursor OUTSIDE Star Menu and wait for popup to finish closing!
-        self._park_cursor()
-        self._wait_popup_closed(timeout=1.2)
+        # Verify that the specialist popup ACTUALLY closed after clicking wyslij_zielony (server accepted dispatch!)
+        closed = self._wait_popup_closed(timeout=1.6)
+        if not closed and not self.check_failsafe():
+            # Popup stayed open -> server/WebGL missed the green OK click -> try clicking wyslij_zielony once more!
+            self._log(f"WARN: Popup still open after send for {plik_found} -> retrying wyslij_zielony.png")
+            if self.find_and_click("wyslij_zielony.png", timeout=0.6, confidence=0.72, on_status=on_status):
+                self._park_cursor()
+                self.sleep_with_failsafe(self._step_delay("after_send"))
+                closed = self._wait_popup_closed(timeout=1.8)
+            if not closed:
+                self._log(f"FAIL send-confirm: popup never closed for {plik_found} at ({pos.x},{pos.y})")
+                self._close_specialist_window(len(task_steps), on_status=on_status)
+                return False
+
         self._log(f"SENT {plik_found} at ({pos.x},{pos.y}) scroll_idx={self.scroll_step_idx}")
         return True
 
     def _adaptive_step_scroll(self, scroll_pos, bot_type="explorer"):
-        """Scrolls gently (~2 rows = 140px) with reliable Unity WebGL hover settle and fallback."""
+        """Scrolls gently (~2 rows = 140px) with popup guard, canvas focus, hover wiggle, and fallback."""
         direction_sign = 1 if bot_type == "geologist" else -1
+        # Ensure no stray specialist popup covers the Star Menu scroll area
+        if self._find_specialist_popup_x() is not None:
+            self._close_specialist_window(1)
+        if hasattr(self.backend, "focus_game_canvas"):
+            self.backend.focus_game_canvas()
+
         before_bgr, _, _ = self._grab_menu_bgr()
         before_gray = cv2.cvtColor(before_bgr, cv2.COLOR_BGR2GRAY)
 
+        # Hover + tiny 2px wiggle so Unity WebGL ScrollRect reliably fires OnPointerEnter before mouseWheel
         self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.03)
-        # Brief hover settle so Unity WebGL registers the cursor inside the Star Menu scroll area
+        self.sleep_with_failsafe(0.04)
+        self.backend.move_to(scroll_pos.x + 2, scroll_pos.y + 2, duration=0.02)
         self.sleep_with_failsafe(0.05)
         for _ in range(2):
             if self.check_failsafe(): break
             self.backend.scroll(120 * direction_sign)
-            self.sleep_with_failsafe(0.035)
+            self.sleep_with_failsafe(0.04)
 
         self._park_cursor()
-        self.sleep_with_failsafe(0.15)
+        self.sleep_with_failsafe(0.18)
 
         curr_bgr, _, _ = self._grab_menu_bgr()
         curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
@@ -1100,14 +1162,16 @@ class BotEngine:
 
         # Fallback if WebGL ignored the first gentle batch (not yet at end)
         if not moved and not self.check_failsafe():
-            self.backend.move_to(scroll_pos.x, scroll_pos.y, duration=0.02)
-            self.sleep_with_failsafe(0.06)
+            self.backend.move_to(scroll_pos.x - 10, scroll_pos.y, duration=0.02)
+            self.sleep_with_failsafe(0.05)
+            self.backend.move_to(scroll_pos.x + 10, scroll_pos.y, duration=0.02)
+            self.sleep_with_failsafe(0.05)
             for _ in range(3):
                 if self.check_failsafe(): break
-                self.backend.scroll(160 * direction_sign)
-                self.sleep_with_failsafe(0.03)
+                self.backend.scroll(180 * direction_sign)
+                self.sleep_with_failsafe(0.04)
             self._park_cursor()
-            self.sleep_with_failsafe(0.20)
+            self.sleep_with_failsafe(0.22)
             curr_bgr, _, _ = self._grab_menu_bgr()
             curr_gray = cv2.cvtColor(curr_bgr, cv2.COLOR_BGR2GRAY)
             moved = self._roi_changed(before_gray, curr_gray)
@@ -1165,6 +1229,10 @@ class BotEngine:
             if not ok:
                 self._log(f"ERROR CDP: {conn_msg}")
                 return conn_msg
+            # Focus Unity WebGL canvas upfront so the very first Star click never gets swallowed!
+            if hasattr(self.backend, "focus_game_canvas"):
+                self.backend.focus_game_canvas()
+                self.sleep_with_failsafe(0.08)
             self._log(
                 f"CDP attached: img={self.backend.size()}, css={getattr(self.backend, '_css_viewport', None)}, "
                 f"dpr={getattr(self.backend, '_dpr', 1.0)}, url={getattr(self.backend, '_tab_url', '')}"
@@ -1204,9 +1272,9 @@ class BotEngine:
                 self._log(f"ERROR: Could not find gwiazda.png (screen={self.backend.size()}, ui_scale={self.ui_scale})")
                 return "Nie znaleziono Menu Gwiazdy (upewnij się, że gra jest w pełni załadowana i widoczna)."
 
-            # Move cursor slightly away and GIVE Unity WebGL 0.50s to render the Star Menu before polling!
+            # Move cursor slightly away and GIVE Unity WebGL 0.65s to render the Star Menu before polling!
             self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
-            self.sleep_with_failsafe(0.50)
+            self.sleep_with_failsafe(0.65)
 
             # Fast single-scale poll (30ms/frame) so we NEVER block 4.5s on a stale pre-open screenshot!
             ekipa_pos = self.find_image(self.UI_EKIPA, timeout=3.5, confidence=0.66, on_status=on_status)
@@ -1220,9 +1288,12 @@ class BotEngine:
             if not ekipa_pos:
                 # Only retry clicking Star if Ekipa truly never appeared (e.g. first click only focused canvas)
                 self._log("WARN: ekipa.png not visible after first star click -> retrying star click")
-                self.stable_click(star_pos.x + self.offset_x, star_pos.y + self.offset_y, on_status=on_status)
+                if hasattr(self.backend, "focus_game_canvas"):
+                    self.backend.focus_game_canvas()
+                    self.sleep_with_failsafe(0.08)
+                self.stable_click(star_pos.x + self.offset_x, star_pos.y + self.offset_y, drag_protection=0.08, on_status=on_status)
                 self.backend.move_to(max(40, star_pos.x - self._s(120)), max(40, star_pos.y - self._s(40)), duration=0.02)
-                self.sleep_with_failsafe(0.55)
+                self.sleep_with_failsafe(0.75)
                 ekipa_pos = self.find_image(self.UI_EKIPA, timeout=3.5, confidence=0.66, on_status=on_status)
 
         if not ekipa_pos:
@@ -1272,9 +1343,10 @@ class BotEngine:
             pin_pos = None
             self.star_menu_pin_pos = None
 
-        # 3. Click Ekipa tab to guarantee specialists list is active
-        self.stable_click(ekipa_pos.x + self.offset_x, ekipa_pos.y + self.offset_y, on_status=on_status)
-        self.sleep_with_failsafe(0.30)
+        # 3. Click Ekipa tab with proper settle so Specialists grid is guaranteed active before scrolling
+        self.sleep_with_failsafe(0.20)
+        self.stable_click(ekipa_pos.x + self.offset_x, ekipa_pos.y + self.offset_y, drag_protection=0.06, on_status=on_status)
+        self.sleep_with_failsafe(0.45)
         
         scroll_pos = self._compute_scroll_pos(ekipa_pos, pin_pos, star_pos)
         self.menu_roi, self.park_pos = self._compute_menu_roi(ekipa_pos, pin_pos, star_pos)
@@ -1337,12 +1409,9 @@ class BotEngine:
                             sent_in_pass += 1
                             if on_progress:
                                 on_progress(count)
-                            if self.turbo_mode:
-                                self.sleep_with_failsafe(0.05)
-                            else:
-                                self.sleep_with_failsafe(self.lag_buffer)
+                            self.sleep_with_failsafe(self._step_delay("between_units"))
                         else:
-                            self.sleep_with_failsafe(0.05)
+                            self.sleep_with_failsafe(0.10)
 
                 if count >= max_count or self.stop_requested or self.check_failsafe():
                     break

@@ -143,17 +143,17 @@
 
                     <div class="calibration-section">
                         <button id="toggleCalib" class="btn-royal small gold-trimmed">
-                            ⚙️ Ustawienia opóźnienia (<span id="valLagBadge">0.2</span>s)
+                            ⚙️ Ustawienia opóźnienia (<span id="valLagBadge">0.5</span>s)
                         </button>
                         
                         <div id="calibContent" class="calibration-panel collapsed">
                             <div class="slider-row">
                                 <div class="slider-header">
-                                    <span>Czas oczekiwania między wysłaniami (lag):</span>
-                                    <span class="lag-value-pill"><strong id="valLag">0.2</strong> s</span>
+                                    <span>Czas oczekiwania i tempo kliknięć (lag):</span>
+                                    <span class="lag-value-pill"><strong id="valLag">0.5</strong> s</span>
                                 </div>
-                                <input type="range" id="lagBuffer" min="0.1" max="5.0" step="0.1" value="0.2">
-                                <p class="hint" id="lagHint">Przerwa po wysłaniu specjalisty (bufor na lag serwera). W trybie TURBO opóźnienie wynosi 0.05s.</p>
+                                <input type="range" id="lagBuffer" min="0.1" max="5.0" step="0.1" value="0.5">
+                                <p class="hint" id="lagHint">Steruje tempem każdego kroku i przerwą po wysłaniu (odznacz TURBO, aby użyć suwaka).</p>
                             </div>
                         </div>
                     </div>
