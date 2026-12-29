@@ -1978,7 +1978,7 @@ class WheelGame {
 
   openProjectorWindow() {
     this.broadcastState();
-    window.open('index.html?mode=board', 'KoloFortunyBoard', 'width=1280,height=800,menubar=no,toolbar=no');
+    window.open('index.html?mode=board', 'KoloFortunyBoard', 'width=1280,height=720,resizable=yes,menubar=no,toolbar=no');
     this.showToast('Otwarto ekran uczestników w nowym oknie (możesz przeciągnąć go na rzutnik/TV)!', 'info');
   }
 
