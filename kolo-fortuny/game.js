@@ -1179,7 +1179,7 @@ class WheelGame {
       this.keyboardContainer.classList.toggle('turn-locked', isLockedForTurn);
     }
     if (this.keyboardTurnLockNotice) {
-      this.keyboardTurnLockNotice.style.display = isLockedForTurn ? 'block' : 'none';
+      this.keyboardTurnLockNotice.setAttribute('aria-hidden', String(!isLockedForTurn));
     }
   }
 
