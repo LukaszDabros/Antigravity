@@ -1,0 +1,257 @@
+{
+  "kit": "ambient",
+  "attribution": "Virtuosity Drums Room Microphones (CC0 1.0 Public Domain, Versilian Studios & Karoryfer Samples)",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Ambient Room Open Kick",
+      "gainBoost": 1.4,
+      "pitchRate": 0.9,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl4_rr1.flac"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Deep Resonant Ambient Sub",
+      "gainBoost": 1.35,
+      "pitchRate": 0.78,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_kick_snoff_vl4_rr1.flac"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Ambient Room Snare (+ Cross-Stick)",
+      "gainBoost": 1.35,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_snare_center_vl6.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_snare_center_vl16.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_snare_center_vl26.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_snare_crossstick_vl12.flac"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Room Shimmer Hi-Hat",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_hh_closed_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_hh_closed_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_hh_closed_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_hh_closed_vl4_rr1.flac"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Ambient Wash Open Hat",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_hh_open_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_hh_open_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_hh_open_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_hh_open_vl4_rr1.flac"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Soft Room Pedal Chick",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_hh_pedal_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_hh_pedal_vl1_rr1.flac",
+          "samples/lib/virtuosity-room/room_hh_pedal_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_hh_pedal_vl2_rr1.flac",
+          "samples/lib/virtuosity-room/room_hh_pedal_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_hh_pedal_vl3_rr1.flac"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Cinematic Room High Tom",
+      "gainBoost": 1.35,
+      "pitchRate": 0.92,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_htom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_htom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_htom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_htom_center_vl15.flac"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Cinematic Room Mid Tom",
+      "gainBoost": 1.35,
+      "pitchRate": 0.78,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_htom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_htom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_htom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_htom_center_vl15.flac"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Cinematic Room Deep Tom",
+      "gainBoost": 1.4,
+      "pitchRate": 0.86,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_ltom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_ltom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_ltom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_ltom_center_vl15.flac"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Ambient Dark Wash Crash",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_crash_crash_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_crash_crash_vl1_rr1.flac",
+          "samples/lib/virtuosity-room/room_crash_crash_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_crash_crash_vl2_rr1.flac",
+          "samples/lib/virtuosity-room/room_crash_crash_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_crash_crash_vl3_rr1.flac"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Ambient Flat Ride Shimmer",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_flatride_ride_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_flatride_ride_vl1_rr1.flac",
+          "samples/lib/virtuosity-room/room_flatride_ride_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_flatride_ride_vl2_rr1.flac",
+          "samples/lib/virtuosity-room/room_flatride_ride_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_flatride_ride_vl3_rr1.flac"
+        ]
+      }
+    },
+    "china": {
+      "label": "Ambient Sizzle Swell Cymbal",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl1_rr1.flac",
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl2_rr1.flac",
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-room/room_crash_sizzle_vl3_rr1.flac"
+        ]
+      }
+    }
+  }
+}

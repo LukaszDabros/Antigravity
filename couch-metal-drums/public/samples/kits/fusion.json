@@ -1,0 +1,299 @@
+{
+  "kit": "fusion",
+  "attribution": "AVL Black Pearl Drumkit (Pearl 22\", Pearl Snare 2, Sabian AAX, Zildjian K & Splash) via Oramics/sampled",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Pearl 22\" Tight Fusion Kick",
+      "gainBoost": 1.25,
+      "pitchRate": 1.04,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/36-Pearl22Kick-1.wav",
+          "samples/lib/avl/36-Pearl22Kick-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/36-Pearl22Kick-2.wav",
+          "samples/lib/avl/36-Pearl22Kick-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/36-Pearl22Kick-3.wav",
+          "samples/lib/avl/36-Pearl22Kick-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/36-Pearl22Kick-4.wav",
+          "samples/lib/avl/36-Pearl22Kick-5.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Pearl 22\" Fusion Kick L",
+      "gainBoost": 1.2,
+      "pitchRate": 1.07,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/36-Pearl22Kick-1.wav",
+          "samples/lib/avl/36-Pearl22Kick-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/36-Pearl22Kick-2.wav",
+          "samples/lib/avl/36-Pearl22Kick-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/36-Pearl22Kick-3.wav",
+          "samples/lib/avl/36-Pearl22Kick-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/36-Pearl22Kick-4.wav",
+          "samples/lib/avl/36-Pearl22Kick-5.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Pearl Tight Fusion Snare (+ Rim Edge)",
+      "gainBoost": 1.22,
+      "pitchRate": 1.06,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/38-PearlSnare2-1.wav",
+          "samples/lib/avl/38-PearlSnare2-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/38-PearlSnare2-3.wav",
+          "samples/lib/avl/38-PearlSnare2-4.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/38-PearlSnare2-4.wav",
+          "samples/lib/avl/38-PearlSnare2-5.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/40-PearlSnare2Edge-4.wav",
+          "samples/lib/avl/40-PearlSnare2Edge-5.wav"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Sabian Crisp Fusion Hat",
+      "gainBoost": 1.15,
+      "pitchRate": 1.04,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/42-SabianRockHatClosed-1.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/42-SabianRockHatClosed-2.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/42-SabianRockHatClosed-3.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/42-SabianRockHatClosed-4.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-5.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Sabian Semi-Open Fusion Hat",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-1.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-2.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-3.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-4.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-5.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Sabian Tight Pedal Chick",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/44-SabianRockHatPedal-1.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/44-SabianRockHatPedal-2.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/44-SabianRockHatPedal-3.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/44-SabianRockHatPedal-4.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-5.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Pearl 12\" Singing Fusion Tom",
+      "gainBoost": 1.25,
+      "pitchRate": 1.06,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/45-Pearl12Tom-1.wav",
+          "samples/lib/avl/45-Pearl12Tom-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/45-Pearl12Tom-2.wav",
+          "samples/lib/avl/45-Pearl12Tom-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/45-Pearl12Tom-3.wav",
+          "samples/lib/avl/45-Pearl12Tom-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/45-Pearl12Tom-4.wav",
+          "samples/lib/avl/45-Pearl12Tom-5.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Pearl 13\" Singing Fusion Tom",
+      "gainBoost": 1.25,
+      "pitchRate": 1.04,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/47-Pearl13Tom2-1.wav",
+          "samples/lib/avl/47-Pearl13Tom2-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/47-Pearl13Tom2-2.wav",
+          "samples/lib/avl/47-Pearl13Tom2-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/47-Pearl13Tom2-3.wav",
+          "samples/lib/avl/47-Pearl13Tom2-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/47-Pearl13Tom2-4.wav",
+          "samples/lib/avl/47-Pearl13Tom2-5.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Pearl 16\" Fusion Floor Tom",
+      "gainBoost": 1.25,
+      "pitchRate": 1.04,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/41-Pearl16FloorTom-1.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/41-Pearl16FloorTom-2.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/41-Pearl16FloorTom-3.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/41-Pearl16FloorTom-4.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-5.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Zildjian K 17\" Dark Crash",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/57-ZildjianK17Crash-1.wav",
+          "samples/lib/avl/57-ZildjianK17Crash-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/57-ZildjianK17Crash-2.wav",
+          "samples/lib/avl/57-ZildjianK17Crash-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/57-ZildjianK17Crash-3.wav",
+          "samples/lib/avl/57-ZildjianK17Crash-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/57-ZildjianK17Crash-4.wav",
+          "samples/lib/avl/57-ZildjianK17Crash-5.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Sabian AAX 20\" Articulated Ride (+ Bell)",
+      "gainBoost": 1.18,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/51-SabianAAX20Ride-1.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/51-SabianAAX20Ride-3.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-4.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/51-SabianAAX20Ride-4.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-5.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/53-SabianAAX20RideBell-4.wav",
+          "samples/lib/avl/53-SabianAAX20RideBell-5.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "Zildjian A 10\" Fusion Splash",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/55-ZildjianA10Splash-1.wav",
+          "samples/lib/avl/55-ZildjianA10Splash-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/55-ZildjianA10Splash-2.wav",
+          "samples/lib/avl/55-ZildjianA10Splash-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/55-ZildjianA10Splash-3.wav",
+          "samples/lib/avl/55-ZildjianA10Splash-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/55-ZildjianA10Splash-4.wav",
+          "samples/lib/avl/55-ZildjianA10Splash-5.wav"
+        ]
+      }
+    }
+  }
+}

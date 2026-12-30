@@ -1,0 +1,316 @@
+{
+  "kit": "studio_rock",
+  "attribution": "Salamander Drumkit (CC-BY 3.0) by Alexander Holm\nSource: https://github.com/studiorack/salamander-drumkit",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Salamander Acoustic Kick R",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/kick_r_v1_rr1.flac",
+          "samples/studio-rock/kick_r_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/kick_r_v2_rr1.flac",
+          "samples/studio-rock/kick_r_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/kick_r_v3_rr1.flac",
+          "samples/studio-rock/kick_r_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/kick_r_v4_rr1.flac",
+          "samples/studio-rock/kick_r_v4_rr2.flac"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Salamander Acoustic Kick L (Double Bass)",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/kick_l_v1_rr1.flac",
+          "samples/studio-rock/kick_l_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/kick_l_v2_rr1.flac",
+          "samples/studio-rock/kick_l_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/kick_l_v3_rr1.flac",
+          "samples/studio-rock/kick_l_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/kick_l_v4_rr1.flac",
+          "samples/studio-rock/kick_l_v4_rr2.flac"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Salamander Acoustic Snare (Ghost -> FF)",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/snare_v1_rr1.flac",
+          "samples/studio-rock/snare_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/snare_v2_rr1.flac",
+          "samples/studio-rock/snare_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/snare_v3_rr1.flac",
+          "samples/studio-rock/snare_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/snare_v4_rr1.flac",
+          "samples/studio-rock/snare_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Salamander Closed Hi-Hat",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/hihat_closed_v1_rr1.flac",
+          "samples/studio-rock/hihat_closed_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/hihat_closed_v2_rr1.flac",
+          "samples/studio-rock/hihat_closed_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/hihat_closed_v3_rr1.flac",
+          "samples/studio-rock/hihat_closed_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/hihat_closed_v4_rr1.flac",
+          "samples/studio-rock/hihat_closed_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Salamander Open Hi-Hat",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/hihat_open_v1_rr1.flac",
+          "samples/studio-rock/hihat_open_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/hihat_open_v2_rr1.flac",
+          "samples/studio-rock/hihat_open_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/hihat_open_v3_rr1.flac",
+          "samples/studio-rock/hihat_open_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/hihat_open_v4_rr1.flac",
+          "samples/studio-rock/hihat_open_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Salamander Hi-Hat Pedal Chick",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/hihat_chick_v1_rr1.flac",
+          "samples/studio-rock/hihat_chick_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/hihat_chick_v2_rr1.flac",
+          "samples/studio-rock/hihat_chick_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/hihat_chick_v3_rr1.flac",
+          "samples/studio-rock/hihat_chick_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/hihat_chick_v4_rr1.flac",
+          "samples/studio-rock/hihat_chick_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Salamander High Tom",
+      "gainBoost": 1.3,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/tom_high_v1_rr1.flac",
+          "samples/studio-rock/tom_high_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/tom_high_v2_rr1.flac",
+          "samples/studio-rock/tom_high_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/tom_high_v3_rr1.flac",
+          "samples/studio-rock/tom_high_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/tom_high_v4_rr1.flac",
+          "samples/studio-rock/tom_high_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Salamander Mid Tom (Tuned)",
+      "gainBoost": 1.3,
+      "pitchRate": 0.8,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/tom_mid_v1_rr1.flac",
+          "samples/studio-rock/tom_mid_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/tom_mid_v2_rr1.flac",
+          "samples/studio-rock/tom_mid_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/tom_mid_v3_rr1.flac",
+          "samples/studio-rock/tom_mid_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/tom_mid_v4_rr1.flac",
+          "samples/studio-rock/tom_mid_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Salamander Floor Tom",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/tom_floor_v1_rr1.flac",
+          "samples/studio-rock/tom_floor_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/tom_floor_v2_rr1.flac",
+          "samples/studio-rock/tom_floor_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/tom_floor_v3_rr1.flac",
+          "samples/studio-rock/tom_floor_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/tom_floor_v4_rr1.flac",
+          "samples/studio-rock/tom_floor_v4_rr2.flac"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Salamander Crash Cymbal",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/crash_v1_rr1.flac",
+          "samples/studio-rock/crash_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/crash_v2_rr1.flac",
+          "samples/studio-rock/crash_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/crash_v3_rr1.flac",
+          "samples/studio-rock/crash_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/crash_v4_rr1.flac",
+          "samples/studio-rock/crash_v4_rr2.flac"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Salamander Ride (+ Real Bell on V4)",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/ride_v1_rr1.flac",
+          "samples/studio-rock/ride_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/ride_v2_rr1.flac",
+          "samples/studio-rock/ride_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/ride_v3_rr1.flac",
+          "samples/studio-rock/ride_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/ride_v4_rr1.flac",
+          "samples/studio-rock/ride_v4_rr2.flac"
+        ]
+      }
+    },
+    "china": {
+      "label": "Salamander China Cymbal",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-rock/china_v1_rr1.flac",
+          "samples/studio-rock/china_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-rock/china_v2_rr1.flac",
+          "samples/studio-rock/china_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-rock/china_v3_rr1.flac",
+          "samples/studio-rock/china_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-rock/china_v4_rr1.flac",
+          "samples/studio-rock/china_v4_rr2.flac"
+        ]
+      }
+    }
+  }
+}

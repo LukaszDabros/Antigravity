@@ -1,0 +1,261 @@
+{
+  "kit": "hiphop",
+  "attribution": "Roland TR-808 Hardware Recordings (tidal-drum-machines)",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "TR-808 Booming Sub Kick",
+      "gainBoost": 1.38,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/BD0025.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/BD2550.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/BD5075.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/BD7575.WAV"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "TR-808 Tight Punch Kick",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/BD0000.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/BD1010.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/BD2510.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/BD5010.WAV"
+        ]
+      }
+    },
+    "snare": {
+      "label": "TR-808 Crispy Snare (+ 808 Clap)",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/SD0025.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/SD2550.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/SD5050.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/SD7575.WAV"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/lib/tr808/cp0.wav"
+        ],
+        "v2": [
+          "samples/lib/tr808/cp1.wav"
+        ],
+        "v3": [
+          "samples/lib/tr808/cp2.wav"
+        ],
+        "v4": [
+          "samples/lib/tr808/cp3.wav"
+        ]
+      },
+      "closeGain": 0.42
+    },
+    "hihat_closed": {
+      "label": "TR-808 Trap Ticking Hat",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/CH.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/CH.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/CH.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/CH.WAV"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "TR-808 Open Hat",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/OH00.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/OH25.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/OH50.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/OH75.WAV"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "TR-808 Rimshot",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/RS.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/RS.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/RS.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/RS.WAV"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "TR-808 High Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/HT00.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/HT25.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/HT50.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/HT75.WAV"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "TR-808 Mid Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/MT00.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/MT25.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/MT50.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/MT75.WAV"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "TR-808 Low Tom",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/LT00.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/LT25.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/LT50.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/LT75.WAV"
+        ]
+      }
+    },
+    "crash": {
+      "label": "TR-808 Analog Cymbal",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/CY0010.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/CY0025.WAV"
+        ],
+        "v3": [
+          "samples/lib/tr808/CY0050.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/CY0075.WAV"
+        ]
+      }
+    },
+    "ride": {
+      "label": "TR-808 Iconic Cowbell",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/CB.WAV"
+        ],
+        "v2": [
+          "samples/lib/tr808/CB.WAV",
+          "samples/lib/tr808/Cowbell.wav"
+        ],
+        "v3": [
+          "samples/lib/tr808/Cowbell.wav",
+          "samples/lib/tr808/CB.WAV"
+        ],
+        "v4": [
+          "samples/lib/tr808/Cowbell.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "TR-808 Hand Clap",
+      "gainBoost": 1.28,
+      "layers": {
+        "v1": [
+          "samples/lib/tr808/cp0.wav"
+        ],
+        "v2": [
+          "samples/lib/tr808/cp1.wav"
+        ],
+        "v3": [
+          "samples/lib/tr808/cp2.wav"
+        ],
+        "v4": [
+          "samples/lib/tr808/cp3.wav"
+        ]
+      }
+    }
+  }
+}

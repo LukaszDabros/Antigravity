@@ -1,0 +1,15 @@
+{
+  "name": "couch-metal-drums",
+  "version": "1.0.0",
+  "description": "Zestaw perkusyjny z kanapy i poduszek: widzenie komputerowe + wykrywanie transjentow dzwiekowych + 9-strefowy silnik probek metalowej perkusji",
+  "type": "module",
+  "scripts": {
+    "generate-samples": "node scripts/generate-metal-samples.mjs",
+    "generate-jazz-samples": "node scripts/generate-jazz-samples.mjs",
+    "generate-all-samples": "node scripts/generate-metal-samples.mjs && node scripts/generate-jazz-samples.mjs",
+    "download-studio-samples": "node scripts/download-studio-samples.mjs",
+    "download-genre-kits": "node scripts/download-genre-kits.mjs",
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}

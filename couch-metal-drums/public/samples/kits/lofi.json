@@ -1,0 +1,292 @@
+{
+  "kit": "lofi",
+  "attribution": "Virtuosity Drums Vintage Lo-Fi Ribbon Mic (CC0) + Akai MPC60 (tidal-drum-machines)",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Lo-Fi Ribbon + MPC60 Dusty Kick",
+      "gainBoost": 1.38,
+      "pitchRate": 0.94,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_kick_snon_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_kick_snon_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_kick_snon_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_kick_snon_vl4_rr1.flac"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/lib/mpc60/0_Bassdrum.wav"
+        ],
+        "v2": [
+          "samples/lib/mpc60/0_Bassdrum.wav",
+          "samples/lib/mpc60/Bassdrum_Gated.wav"
+        ],
+        "v3": [
+          "samples/lib/mpc60/Bassdrum_Gated.wav",
+          "samples/lib/mpc60/0_Bassdrum.wav"
+        ],
+        "v4": [
+          "samples/lib/mpc60/Bassdrum_Gated.wav"
+        ]
+      },
+      "closeGain": 0.45
+    },
+    "kick_l": {
+      "label": "Akai MPC60 Boom-Bap Kick",
+      "gainBoost": 1.3,
+      "pitchRate": 0.92,
+      "layers": {
+        "v1": [
+          "samples/lib/mpc60/0_Bassdrum.wav"
+        ],
+        "v2": [
+          "samples/lib/mpc60/0_Bassdrum.wav",
+          "samples/lib/mpc60/Bassdrum_Gated.wav"
+        ],
+        "v3": [
+          "samples/lib/mpc60/Bassdrum_Gated.wav",
+          "samples/lib/mpc60/0_Bassdrum.wav"
+        ],
+        "v4": [
+          "samples/lib/mpc60/Bassdrum_Gated.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Lo-Fi Ribbon + MPC60 Dusty Snare",
+      "gainBoost": 1.32,
+      "pitchRate": 0.95,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_snare_center_vl8.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_snare_center_vl18.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_snare_center_vl28.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_snare_rimshot_vl10.flac"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/lib/mpc60/Snare_1.wav"
+        ],
+        "v2": [
+          "samples/lib/mpc60/Snare_1.wav",
+          "samples/lib/mpc60/Snare_2.wav"
+        ],
+        "v3": [
+          "samples/lib/mpc60/Snare_2.wav",
+          "samples/lib/mpc60/Snare_3.wav"
+        ],
+        "v4": [
+          "samples/lib/mpc60/Snare_3.wav"
+        ]
+      },
+      "closeGain": 0.4
+    },
+    "hihat_closed": {
+      "label": "Vintage Ribbon Closed Hat",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_hh_closed_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_hh_closed_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_hh_closed_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_hh_closed_vl4_rr1.flac"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Vintage Ribbon Open Hat",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_hh_open_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_hh_open_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_hh_open_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_hh_open_vl4_rr1.flac"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "MPC60 Rim / Lo-Fi Pedal",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_hh_pedal_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_hh_pedal_vl1_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_hh_pedal_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_hh_pedal_vl2_rr1.flac",
+          "samples/lib/mpc60/Rim_Gated.wav"
+        ],
+        "v4": [
+          "samples/lib/mpc60/Rim_Gated.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Lo-Fi Vintage Rack Tom",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl15.flac"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Lo-Fi Vintage Mid Tom",
+      "gainBoost": 1.3,
+      "pitchRate": 0.84,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_htom_center_vl15.flac"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Lo-Fi Vintage Floor Tom",
+      "gainBoost": 1.32,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_ltom_center_vl3.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_ltom_center_vl7.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_ltom_center_vl11.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_ltom_center_vl15.flac"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Lo-Fi Dusty Crash",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl1_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl2_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_crash_crash_vl3_rr1.flac"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Lo-Fi Warm Tape Ride",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl1_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl2_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl3_rr1.flac"
+        ],
+        "v4": [
+          "samples/lib/virtuosity-lofi/lofi_ride_ride_vl3_rr1.flac"
+        ]
+      }
+    },
+    "china": {
+      "label": "Lo-Fi Sizzle / MPC Clap",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/virtuosity-lofi/lofi_crash_sizzle_vl1_rr1.flac"
+        ],
+        "v2": [
+          "samples/lib/virtuosity-lofi/lofi_crash_sizzle_vl1_rr1.flac",
+          "samples/lib/virtuosity-lofi/lofi_crash_sizzle_vl2_rr1.flac"
+        ],
+        "v3": [
+          "samples/lib/virtuosity-lofi/lofi_crash_sizzle_vl2_rr1.flac",
+          "samples/lib/mpc60/Clap.wav"
+        ],
+        "v4": [
+          "samples/lib/mpc60/Clap.wav"
+        ]
+      }
+    }
+  }
+}

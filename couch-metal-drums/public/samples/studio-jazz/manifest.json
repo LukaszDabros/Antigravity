@@ -1,0 +1,370 @@
+{
+  "kit": "studio_jazz",
+  "attribution": "Virtuosity Drums (CC0 1.0 Universal - Public Domain)\nRecorded at Virtuosity Musical Instruments in Boston, MA.\nPerformed by Austin McMahon. Produced by Versilian Studios & Karoryfer Samples.\nSource: https://github.com/sfzinstruments/virtuosity_drums",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Virtuosity Jazz Kick (OH + Kick Mic)",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0.9,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/kick_r_v1_rr1.flac",
+          "samples/studio-jazz/kick_r_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/kick_r_v2_rr1.flac",
+          "samples/studio-jazz/kick_r_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/kick_r_v3_rr1.flac",
+          "samples/studio-jazz/kick_r_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/kick_r_v4_rr1.flac",
+          "samples/studio-jazz/kick_r_v4_rr2.flac"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/studio-jazz/kick_r_close_v1_rr1.flac",
+          "samples/studio-jazz/kick_r_close_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/kick_r_close_v2_rr1.flac",
+          "samples/studio-jazz/kick_r_close_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/kick_r_close_v3_rr1.flac",
+          "samples/studio-jazz/kick_r_close_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/kick_r_close_v4_rr1.flac",
+          "samples/studio-jazz/kick_r_close_v4_rr2.flac"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Virtuosity Soft Jazz Kick (Snares Off)",
+      "gainBoost": 1.3,
+      "pitchRate": 1,
+      "closeGain": 0.85,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/kick_l_v1_rr1.flac",
+          "samples/studio-jazz/kick_l_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/kick_l_v2_rr1.flac",
+          "samples/studio-jazz/kick_l_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/kick_l_v3_rr1.flac",
+          "samples/studio-jazz/kick_l_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/kick_l_v4_rr1.flac",
+          "samples/studio-jazz/kick_l_v4_rr2.flac"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/studio-jazz/kick_l_close_v1_rr1.flac",
+          "samples/studio-jazz/kick_l_close_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/kick_l_close_v2_rr1.flac",
+          "samples/studio-jazz/kick_l_close_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/kick_l_close_v3_rr1.flac",
+          "samples/studio-jazz/kick_l_close_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/kick_l_close_v4_rr1.flac",
+          "samples/studio-jazz/kick_l_close_v4_rr2.flac"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Virtuosity Jazz Snare (OH + Close Mic + Rimshot)",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0.72,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/snare_v1_rr1.flac",
+          "samples/studio-jazz/snare_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/snare_v2_rr1.flac",
+          "samples/studio-jazz/snare_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/snare_v3_rr1.flac",
+          "samples/studio-jazz/snare_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/snare_v4_rr1.flac",
+          "samples/studio-jazz/snare_v4_rr2.flac"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/studio-jazz/snare_close_v1_rr1.flac",
+          "samples/studio-jazz/snare_close_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/snare_close_v2_rr1.flac",
+          "samples/studio-jazz/snare_close_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/snare_close_v3_rr1.flac",
+          "samples/studio-jazz/snare_close_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/snare_close_v4_rr1.flac",
+          "samples/studio-jazz/snare_close_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Virtuosity Jazz Hi-Hat (Closed)",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/hihat_closed_v1_rr1.flac",
+          "samples/studio-jazz/hihat_closed_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/hihat_closed_v2_rr1.flac",
+          "samples/studio-jazz/hihat_closed_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/hihat_closed_v3_rr1.flac",
+          "samples/studio-jazz/hihat_closed_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/hihat_closed_v4_rr1.flac",
+          "samples/studio-jazz/hihat_closed_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Virtuosity Jazz Hi-Hat (Open)",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/hihat_open_v1_rr1.flac",
+          "samples/studio-jazz/hihat_open_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/hihat_open_v2_rr1.flac",
+          "samples/studio-jazz/hihat_open_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/hihat_open_v3_rr1.flac",
+          "samples/studio-jazz/hihat_open_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/hihat_open_v4_rr1.flac",
+          "samples/studio-jazz/hihat_open_v4_rr2.flac"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Virtuosity Jazz Hi-Hat Pedal (Chick)",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/hihat_chick_v1_rr1.flac",
+          "samples/studio-jazz/hihat_chick_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/hihat_chick_v2_rr1.flac",
+          "samples/studio-jazz/hihat_chick_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/hihat_chick_v3_rr1.flac",
+          "samples/studio-jazz/hihat_chick_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/hihat_chick_v4_rr1.flac",
+          "samples/studio-jazz/hihat_chick_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Virtuosity Rack Tom",
+      "gainBoost": 1.3,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/tom_high_v1_rr1.flac",
+          "samples/studio-jazz/tom_high_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/tom_high_v2_rr1.flac",
+          "samples/studio-jazz/tom_high_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/tom_high_v3_rr1.flac",
+          "samples/studio-jazz/tom_high_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/tom_high_v4_rr1.flac",
+          "samples/studio-jazz/tom_high_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Virtuosity Mid Tom (Tuned)",
+      "gainBoost": 1.3,
+      "pitchRate": 0.84,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/tom_mid_v1_rr1.flac",
+          "samples/studio-jazz/tom_mid_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/tom_mid_v2_rr1.flac",
+          "samples/studio-jazz/tom_mid_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/tom_mid_v3_rr1.flac",
+          "samples/studio-jazz/tom_mid_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/tom_mid_v4_rr1.flac",
+          "samples/studio-jazz/tom_mid_v4_rr2.flac"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Virtuosity Floor Tom",
+      "gainBoost": 1.35,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/tom_floor_v1_rr1.flac",
+          "samples/studio-jazz/tom_floor_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/tom_floor_v2_rr1.flac",
+          "samples/studio-jazz/tom_floor_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/tom_floor_v3_rr1.flac",
+          "samples/studio-jazz/tom_floor_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/tom_floor_v4_rr1.flac",
+          "samples/studio-jazz/tom_floor_v4_rr2.flac"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Virtuosity Jazz Crash",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/crash_v1_rr1.flac",
+          "samples/studio-jazz/crash_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/crash_v2_rr1.flac",
+          "samples/studio-jazz/crash_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/crash_v3_rr1.flac",
+          "samples/studio-jazz/crash_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/crash_v4_rr1.flac",
+          "samples/studio-jazz/crash_v4_rr2.flac"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Virtuosity Jazz Ride (+ Real Bell on V4)",
+      "gainBoost": 1.25,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/ride_v1_rr1.flac",
+          "samples/studio-jazz/ride_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/ride_v2_rr1.flac",
+          "samples/studio-jazz/ride_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/ride_v3_rr1.flac",
+          "samples/studio-jazz/ride_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/ride_v4_rr1.flac",
+          "samples/studio-jazz/ride_v4_rr2.flac"
+        ]
+      }
+    },
+    "china": {
+      "label": "Virtuosity Sizzle Cymbal",
+      "gainBoost": 1.2,
+      "pitchRate": 1,
+      "closeGain": 0,
+      "layers": {
+        "v1": [
+          "samples/studio-jazz/china_v1_rr1.flac",
+          "samples/studio-jazz/china_v1_rr2.flac"
+        ],
+        "v2": [
+          "samples/studio-jazz/china_v2_rr1.flac",
+          "samples/studio-jazz/china_v2_rr2.flac"
+        ],
+        "v3": [
+          "samples/studio-jazz/china_v3_rr1.flac",
+          "samples/studio-jazz/china_v3_rr2.flac"
+        ],
+        "v4": [
+          "samples/studio-jazz/china_v4_rr1.flac",
+          "samples/studio-jazz/china_v4_rr2.flac"
+        ]
+      }
+    }
+  }
+}

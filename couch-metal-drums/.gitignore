@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+
+# Binary drum samples (reproducible in ~10s via npm scripts in scripts/)
+public/samples/*.wav
+public/samples/**/*.wav
+public/samples/*.flac
+public/samples/**/*.flac

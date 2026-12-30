@@ -1,0 +1,279 @@
+{
+  "sampleRate": 44100,
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Metal Kick R",
+      "layers": {
+        "v1": [
+          "samples/kick_r_v1_rr1.wav",
+          "samples/kick_r_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/kick_r_v2_rr1.wav",
+          "samples/kick_r_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/kick_r_v3_rr1.wav",
+          "samples/kick_r_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/kick_r_v4_rr1.wav",
+          "samples/kick_r_v4_rr2.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Metal Kick L (Double Bass)",
+      "layers": {
+        "v1": [
+          "samples/kick_l_v1_rr1.wav",
+          "samples/kick_l_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/kick_l_v2_rr1.wav",
+          "samples/kick_l_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/kick_l_v3_rr1.wav",
+          "samples/kick_l_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/kick_l_v4_rr1.wav",
+          "samples/kick_l_v4_rr2.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Metal Snare",
+      "layers": {
+        "v1": [
+          "samples/snare_v1_rr1.wav",
+          "samples/snare_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/snare_v2_rr1.wav",
+          "samples/snare_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/snare_v3_rr1.wav",
+          "samples/snare_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/snare_v4_rr1.wav",
+          "samples/snare_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Hi-Hat Zamkniety",
+      "layers": {
+        "v1": [
+          "samples/hihat_closed_v1_rr1.wav",
+          "samples/hihat_closed_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/hihat_closed_v2_rr1.wav",
+          "samples/hihat_closed_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/hihat_closed_v3_rr1.wav",
+          "samples/hihat_closed_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/hihat_closed_v4_rr1.wav",
+          "samples/hihat_closed_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Hi-Hat Otwarty",
+      "layers": {
+        "v1": [
+          "samples/hihat_open_v1_rr1.wav",
+          "samples/hihat_open_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/hihat_open_v2_rr1.wav",
+          "samples/hihat_open_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/hihat_open_v3_rr1.wav",
+          "samples/hihat_open_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/hihat_open_v4_rr1.wav",
+          "samples/hihat_open_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Hi-Hat Pedal Chick",
+      "layers": {
+        "v1": [
+          "samples/hihat_chick_v1_rr1.wav",
+          "samples/hihat_chick_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/hihat_chick_v2_rr1.wav",
+          "samples/hihat_chick_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/hihat_chick_v3_rr1.wav",
+          "samples/hihat_chick_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/hihat_chick_v4_rr1.wav",
+          "samples/hihat_chick_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "High Tom",
+      "layers": {
+        "v1": [
+          "samples/tom_high_v1_rr1.wav",
+          "samples/tom_high_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/tom_high_v2_rr1.wav",
+          "samples/tom_high_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/tom_high_v3_rr1.wav",
+          "samples/tom_high_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/tom_high_v4_rr1.wav",
+          "samples/tom_high_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Mid Tom",
+      "layers": {
+        "v1": [
+          "samples/tom_mid_v1_rr1.wav",
+          "samples/tom_mid_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/tom_mid_v2_rr1.wav",
+          "samples/tom_mid_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/tom_mid_v3_rr1.wav",
+          "samples/tom_mid_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/tom_mid_v4_rr1.wav",
+          "samples/tom_mid_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Floor Tom",
+      "layers": {
+        "v1": [
+          "samples/tom_floor_v1_rr1.wav",
+          "samples/tom_floor_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/tom_floor_v2_rr1.wav",
+          "samples/tom_floor_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/tom_floor_v3_rr1.wav",
+          "samples/tom_floor_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/tom_floor_v4_rr1.wav",
+          "samples/tom_floor_v4_rr2.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Metal Crash",
+      "layers": {
+        "v1": [
+          "samples/crash_v1_rr1.wav",
+          "samples/crash_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/crash_v2_rr1.wav",
+          "samples/crash_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/crash_v3_rr1.wav",
+          "samples/crash_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/crash_v4_rr1.wav",
+          "samples/crash_v4_rr2.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Heavy Ping Ride",
+      "layers": {
+        "v1": [
+          "samples/ride_v1_rr1.wav",
+          "samples/ride_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/ride_v2_rr1.wav",
+          "samples/ride_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/ride_v3_rr1.wav",
+          "samples/ride_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/ride_v4_rr1.wav",
+          "samples/ride_v4_rr2.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "Trash Metal China",
+      "layers": {
+        "v1": [
+          "samples/china_v1_rr1.wav",
+          "samples/china_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/china_v2_rr1.wav",
+          "samples/china_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/china_v3_rr1.wav",
+          "samples/china_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/china_v4_rr1.wav",
+          "samples/china_v4_rr2.wav"
+        ]
+      }
+    }
+  }
+}

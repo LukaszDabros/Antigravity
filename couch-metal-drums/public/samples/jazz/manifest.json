@@ -1,0 +1,280 @@
+{
+  "kit": "jazz",
+  "sampleRate": 44100,
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Bebop 18\" Jazz Kick",
+      "layers": {
+        "v1": [
+          "samples/jazz/kick_r_v1_rr1.wav",
+          "samples/jazz/kick_r_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/kick_r_v2_rr1.wav",
+          "samples/jazz/kick_r_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/kick_r_v3_rr1.wav",
+          "samples/jazz/kick_r_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/kick_r_v4_rr1.wav",
+          "samples/jazz/kick_r_v4_rr2.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Feathered Soft Jazz Kick",
+      "layers": {
+        "v1": [
+          "samples/jazz/kick_l_v1_rr1.wav",
+          "samples/jazz/kick_l_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/kick_l_v2_rr1.wav",
+          "samples/jazz/kick_l_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/kick_l_v3_rr1.wav",
+          "samples/jazz/kick_l_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/kick_l_v4_rr1.wav",
+          "samples/jazz/kick_l_v4_rr2.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Vintage Maple Jazz Snare",
+      "layers": {
+        "v1": [
+          "samples/jazz/snare_v1_rr1.wav",
+          "samples/jazz/snare_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/snare_v2_rr1.wav",
+          "samples/jazz/snare_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/snare_v3_rr1.wav",
+          "samples/jazz/snare_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/snare_v4_rr1.wav",
+          "samples/jazz/snare_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Warm Jazz Hi-Hat",
+      "layers": {
+        "v1": [
+          "samples/jazz/hihat_closed_v1_rr1.wav",
+          "samples/jazz/hihat_closed_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/hihat_closed_v2_rr1.wav",
+          "samples/jazz/hihat_closed_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/hihat_closed_v3_rr1.wav",
+          "samples/jazz/hihat_closed_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/hihat_closed_v4_rr1.wav",
+          "samples/jazz/hihat_closed_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Lush Washy Jazz Hi-Hat",
+      "layers": {
+        "v1": [
+          "samples/jazz/hihat_open_v1_rr1.wav",
+          "samples/jazz/hihat_open_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/hihat_open_v2_rr1.wav",
+          "samples/jazz/hihat_open_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/hihat_open_v3_rr1.wav",
+          "samples/jazz/hihat_open_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/hihat_open_v4_rr1.wav",
+          "samples/jazz/hihat_open_v4_rr2.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Crisp Jazz Foot Chick (2 & 4)",
+      "layers": {
+        "v1": [
+          "samples/jazz/hihat_chick_v1_rr1.wav",
+          "samples/jazz/hihat_chick_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/hihat_chick_v2_rr1.wav",
+          "samples/jazz/hihat_chick_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/hihat_chick_v3_rr1.wav",
+          "samples/jazz/hihat_chick_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/hihat_chick_v4_rr1.wav",
+          "samples/jazz/hihat_chick_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Bebop High Tom (12\")",
+      "layers": {
+        "v1": [
+          "samples/jazz/tom_high_v1_rr1.wav",
+          "samples/jazz/tom_high_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/tom_high_v2_rr1.wav",
+          "samples/jazz/tom_high_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/tom_high_v3_rr1.wav",
+          "samples/jazz/tom_high_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/tom_high_v4_rr1.wav",
+          "samples/jazz/tom_high_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Bebop Mid Tom (13\")",
+      "layers": {
+        "v1": [
+          "samples/jazz/tom_mid_v1_rr1.wav",
+          "samples/jazz/tom_mid_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/tom_mid_v2_rr1.wav",
+          "samples/jazz/tom_mid_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/tom_mid_v3_rr1.wav",
+          "samples/jazz/tom_mid_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/tom_mid_v4_rr1.wav",
+          "samples/jazz/tom_mid_v4_rr2.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Resonant Jazz Floor Tom (14\")",
+      "layers": {
+        "v1": [
+          "samples/jazz/tom_floor_v1_rr1.wav",
+          "samples/jazz/tom_floor_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/tom_floor_v2_rr1.wav",
+          "samples/jazz/tom_floor_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/tom_floor_v3_rr1.wav",
+          "samples/jazz/tom_floor_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/tom_floor_v4_rr1.wav",
+          "samples/jazz/tom_floor_v4_rr2.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Dark Thin Jazz Crash",
+      "layers": {
+        "v1": [
+          "samples/jazz/crash_v1_rr1.wav",
+          "samples/jazz/crash_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/crash_v2_rr1.wav",
+          "samples/jazz/crash_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/crash_v3_rr1.wav",
+          "samples/jazz/crash_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/crash_v4_rr1.wav",
+          "samples/jazz/crash_v4_rr2.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Dark Hand-Hammered Jazz Ride",
+      "layers": {
+        "v1": [
+          "samples/jazz/ride_v1_rr1.wav",
+          "samples/jazz/ride_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/ride_v2_rr1.wav",
+          "samples/jazz/ride_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/ride_v3_rr1.wav",
+          "samples/jazz/ride_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/ride_v4_rr1.wav",
+          "samples/jazz/ride_v4_rr2.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "Sizzle Rivet Ride / Swish",
+      "layers": {
+        "v1": [
+          "samples/jazz/china_v1_rr1.wav",
+          "samples/jazz/china_v1_rr2.wav"
+        ],
+        "v2": [
+          "samples/jazz/china_v2_rr1.wav",
+          "samples/jazz/china_v2_rr2.wav"
+        ],
+        "v3": [
+          "samples/jazz/china_v3_rr1.wav",
+          "samples/jazz/china_v3_rr2.wav"
+        ],
+        "v4": [
+          "samples/jazz/china_v4_rr1.wav",
+          "samples/jazz/china_v4_rr2.wav"
+        ]
+      }
+    }
+  }
+}

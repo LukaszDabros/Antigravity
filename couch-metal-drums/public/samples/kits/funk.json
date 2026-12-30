@@ -1,0 +1,295 @@
+{
+  "kit": "funk",
+  "attribution": "AVL Black Pearl 70s Dry Funk Selection (Pearl Snare + SideStick, Pearl 22\", Cowbell)",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "70s Dry Punchy Funk Kick",
+      "gainBoost": 1.3,
+      "pitchRate": 1.08,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/36-Pearl22Kick-1.wav",
+          "samples/lib/avl/36-Pearl22Kick-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/36-Pearl22Kick-2.wav",
+          "samples/lib/avl/36-Pearl22Kick-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/36-Pearl22Kick-3.wav",
+          "samples/lib/avl/36-Pearl22Kick-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/36-Pearl22Kick-4.wav",
+          "samples/lib/avl/36-Pearl22Kick-5.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "Funk Ghost Kick L",
+      "gainBoost": 1.2,
+      "pitchRate": 1.1,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/36-Pearl22Kick-1.wav",
+          "samples/lib/avl/36-Pearl22Kick-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/36-Pearl22Kick-2.wav",
+          "samples/lib/avl/36-Pearl22Kick-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/36-Pearl22Kick-3.wav",
+          "samples/lib/avl/36-Pearl22Kick-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/36-Pearl22Kick-4.wav",
+          "samples/lib/avl/36-Pearl22Kick-5.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "70s Funk Tight Snare (SideStick V1 -> Crack V4)",
+      "gainBoost": 1.25,
+      "pitchRate": 1.1,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/37-SideStick-2.wav",
+          "samples/lib/avl/37-SideStick-3.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/38-PearlSnare-2.wav",
+          "samples/lib/avl/38-PearlSnare-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/38-PearlSnare-4.wav",
+          "samples/lib/avl/38-PearlSnare-5.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/40-PearlSnare2Edge-4.wav",
+          "samples/lib/avl/40-PearlSnare2Edge-5.wav"
+        ]
+      }
+    },
+    "hihat_closed": {
+      "label": "Tight 70s Funk Closed Hat",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/42-SabianRockHatClosed-1.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/42-SabianRockHatClosed-2.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/42-SabianRockHatClosed-3.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/42-SabianRockHatClosed-4.wav",
+          "samples/lib/avl/42-SabianRockHatClosed-5.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Barky Funk Semi-Open Hat",
+      "gainBoost": 1.18,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-1.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-2.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-3.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/46-SabianRockHatSemiOpen-4.wav",
+          "samples/lib/avl/46-SabianRockHatSemiOpen-5.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Funk Pedal Chick",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/44-SabianRockHatPedal-1.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/44-SabianRockHatPedal-2.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/44-SabianRockHatPedal-3.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/44-SabianRockHatPedal-4.wav",
+          "samples/lib/avl/44-SabianRockHatPedal-5.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Dry Funk 12\" Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/45-Pearl12Tom-1.wav",
+          "samples/lib/avl/45-Pearl12Tom-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/45-Pearl12Tom-2.wav",
+          "samples/lib/avl/45-Pearl12Tom-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/45-Pearl12Tom-3.wav",
+          "samples/lib/avl/45-Pearl12Tom-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/45-Pearl12Tom-4.wav",
+          "samples/lib/avl/45-Pearl12Tom-5.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Dry Funk 13\" Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/47-Pearl13Tom2-1.wav",
+          "samples/lib/avl/47-Pearl13Tom2-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/47-Pearl13Tom2-2.wav",
+          "samples/lib/avl/47-Pearl13Tom2-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/47-Pearl13Tom2-3.wav",
+          "samples/lib/avl/47-Pearl13Tom2-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/47-Pearl13Tom2-4.wav",
+          "samples/lib/avl/47-Pearl13Tom2-5.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Dry Funk 16\" Floor Tom",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/41-Pearl16FloorTom-1.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/41-Pearl16FloorTom-2.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/41-Pearl16FloorTom-3.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/41-Pearl16FloorTom-4.wav",
+          "samples/lib/avl/41-Pearl16FloorTom-5.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Sabian AA 16\" Fast Funk Crash",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/49-SabianAA16Crash-1.wav",
+          "samples/lib/avl/49-SabianAA16Crash-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/49-SabianAA16Crash-2.wav",
+          "samples/lib/avl/49-SabianAA16Crash-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/49-SabianAA16Crash-3.wav",
+          "samples/lib/avl/49-SabianAA16Crash-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/49-SabianAA16Crash-4.wav",
+          "samples/lib/avl/49-SabianAA16Crash-5.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Sabian AAX Dry Funk Ride",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/51-SabianAAX20Ride-1.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/51-SabianAAX20Ride-2.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/51-SabianAAX20Ride-3.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/51-SabianAAX20Ride-4.wav",
+          "samples/lib/avl/51-SabianAAX20Ride-5.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "70s Funk Cowbell",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/56-Cowbell-1.wav",
+          "samples/lib/avl/56-Cowbell-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/56-Cowbell-2.wav",
+          "samples/lib/avl/56-Cowbell-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/56-Cowbell-3.wav",
+          "samples/lib/avl/56-Cowbell-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/56-Cowbell-4.wav",
+          "samples/lib/avl/56-Cowbell-5.wav"
+        ]
+      }
+    }
+  }
+}

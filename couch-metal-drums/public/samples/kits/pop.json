@@ -1,0 +1,272 @@
+{
+  "kit": "pop",
+  "attribution": "Pearl Master Studio + LinnDrum Clap + AVL Tambourine via Oramics/sampled & tidal-drum-machines",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "Pearl Studio Punchy Pop Kick",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/kick-01.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/kick-01.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/kick-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/kick-01.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "LinnDrum Layered Pop Kick",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/linndrum/Bassdrum.wav"
+        ],
+        "v2": [
+          "samples/lib/linndrum/Bassdrum.wav",
+          "samples/lib/pearl-studio/kick-01.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/kick-01.wav",
+          "samples/lib/linndrum/Bassdrum.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/kick-01.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "Pearl Pop Snare (+ Studio Clap Layer)",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/snare-03.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/snare-02.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/snare-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/snare-01.wav",
+          "samples/lib/pearl-studio/snare-02.wav"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/lib/avl/39-HandClap-1.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/39-HandClap-3.wav"
+        ],
+        "v3": [
+          "samples/lib/linndrum/Clap.wav"
+        ],
+        "v4": [
+          "samples/lib/linndrum/Clap.wav"
+        ]
+      },
+      "closeGain": 0.36
+    },
+    "hihat_closed": {
+      "label": "Pearl Crisp Pop Hi-Hat",
+      "gainBoost": 1.18,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/hihat-closed.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/hihat-closed.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/hihat-closed.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/hihat-closed.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "Pearl Bright Open Hi-Hat",
+      "gainBoost": 1.18,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/hihat-open.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/hihat-open.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/hihat-open.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/hihat-open.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "Studio Pop Pedal / Tambourine",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/avl/54-Tambourine-1.wav",
+          "samples/lib/avl/54-Tambourine-2.wav"
+        ],
+        "v2": [
+          "samples/lib/avl/54-Tambourine-2.wav",
+          "samples/lib/avl/54-Tambourine-3.wav"
+        ],
+        "v3": [
+          "samples/lib/avl/54-Tambourine-3.wav",
+          "samples/lib/avl/54-Tambourine-4.wav"
+        ],
+        "v4": [
+          "samples/lib/avl/54-Tambourine-4.wav",
+          "samples/lib/avl/54-Tambourine-5.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "Pearl Studio High Tom",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/tom-01.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/tom-01.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/tom-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/tom-01.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "Pearl Studio Mid Tom",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/tom-02.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/tom-02.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/tom-02.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/tom-02.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "Pearl Studio Floor Tom",
+      "gainBoost": 1.3,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/tom-03.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/tom-03.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/tom-03.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/tom-03.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "Pearl Studio Pop Crash",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/crash-01.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/crash-01.wav",
+          "samples/lib/pearl-studio/crash-02.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/crash-02.wav",
+          "samples/lib/pearl-studio/crash-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/crash-02.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "Pearl Studio Pop Ride",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/ride-01.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/ride-01.wav",
+          "samples/lib/pearl-studio/ride-02.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/ride-02.wav",
+          "samples/lib/pearl-studio/ride-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/ride-02.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "Pearl Studio Splash Accent",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/pearl-studio/splash-01.wav"
+        ],
+        "v2": [
+          "samples/lib/pearl-studio/splash-01.wav",
+          "samples/lib/pearl-studio/splash-02.wav"
+        ],
+        "v3": [
+          "samples/lib/pearl-studio/splash-02.wav",
+          "samples/lib/pearl-studio/splash-01.wav"
+        ],
+        "v4": [
+          "samples/lib/pearl-studio/splash-02.wav"
+        ]
+      }
+    }
+  }
+}

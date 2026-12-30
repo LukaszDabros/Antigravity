@@ -1,0 +1,262 @@
+{
+  "kit": "acid",
+  "attribution": "Roland TR-909 Hardware Recordings (tidal-drum-machines)",
+  "velocityLayers": [
+    {
+      "id": "v1",
+      "min": 0,
+      "max": 0.34
+    },
+    {
+      "id": "v2",
+      "min": 0.34,
+      "max": 0.62
+    },
+    {
+      "id": "v3",
+      "min": 0.62,
+      "max": 0.85
+    },
+    {
+      "id": "v4",
+      "min": 0.85,
+      "max": 1.01
+    }
+  ],
+  "voices": {
+    "kick_r": {
+      "label": "TR-909 Acid Punch Kick",
+      "gainBoost": 1.32,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/Bassdrum-01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/Bassdrum-02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/Bassdrum-03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Bassdrum-04.wav"
+        ]
+      }
+    },
+    "kick_l": {
+      "label": "TR-909 Sub Drive Kick",
+      "gainBoost": 1.28,
+      "pitchRate": 0.92,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/Bassdrum-01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/Bassdrum-02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/Bassdrum-03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Bassdrum-04.wav"
+        ]
+      }
+    },
+    "snare": {
+      "label": "TR-909 Snare (+ 909 Clap on V4)",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/sd01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/sd02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/sd04.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/naredrum.wav"
+        ]
+      },
+      "closeLayers": {
+        "v1": [
+          "samples/lib/tr909/cp01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/cp02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/cp03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Clap.wav"
+        ]
+      },
+      "closeGain": 0.35
+    },
+    "hihat_closed": {
+      "label": "TR-909 Metallic Closed Hat",
+      "gainBoost": 1.2,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/hh01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/hh02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/hh03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/hh04.wav"
+        ]
+      }
+    },
+    "hihat_open": {
+      "label": "TR-909 Iconic Open Hat",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/oh01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/oh02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/oh03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Hat_Open.wav"
+        ]
+      }
+    },
+    "hihat_chick": {
+      "label": "TR-909 Rimshot Accent",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/rs01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/rs01.wav",
+          "samples/lib/tr909/rs02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/rs02.wav",
+          "samples/lib/tr909/Rimhot.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Rimhot.wav"
+        ]
+      }
+    },
+    "tom_high": {
+      "label": "TR-909 Analog High Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/ht01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/ht03.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/ht05.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Tom_H.wav"
+        ]
+      }
+    },
+    "tom_mid": {
+      "label": "TR-909 Analog Mid Tom",
+      "gainBoost": 1.22,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/mt01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/mt03.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/mt05.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Tom_M.wav"
+        ]
+      }
+    },
+    "tom_floor": {
+      "label": "TR-909 Analog Low Tom",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/lt01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/lt03.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/lt05.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Tom_L.wav"
+        ]
+      }
+    },
+    "crash": {
+      "label": "TR-909 Acid Crash",
+      "gainBoost": 1.15,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/cr01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/cr02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/cr03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Crash.wav"
+        ]
+      }
+    },
+    "ride": {
+      "label": "TR-909 Techno Ride",
+      "gainBoost": 1.18,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/rd01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/rd02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/rd03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Ride.wav"
+        ]
+      }
+    },
+    "china": {
+      "label": "TR-909 Hand Clap Solo",
+      "gainBoost": 1.25,
+      "layers": {
+        "v1": [
+          "samples/lib/tr909/cp01.wav"
+        ],
+        "v2": [
+          "samples/lib/tr909/cp02.wav"
+        ],
+        "v3": [
+          "samples/lib/tr909/cp03.wav"
+        ],
+        "v4": [
+          "samples/lib/tr909/Clap.wav"
+        ]
+      }
+    }
+  }
+}
